@@ -39,7 +39,8 @@
 | F-7 | "다 봤어요"를 캡슐로 옮기기 | 묵상 화면 하단 이전·다음 캡슐 가운데에서 스크롤 없이 "다 봤어요"를 누르고, 확인 창을 거쳐 진행 위치가 넘어간다 | 1차 | PRD 작성됨 | [f-7-finish-in-capsule.md](f-7-finish-in-capsule.md) |
 | F-8 | 글을 다 불러온 뒤에 캡슐 보이기 | 묵상 화면에서 글이 보일 때만 하단 이전·다음 캡슐을 보이고, 불러오는 중·네트워크 오류 화면에서는 숨긴다 | 1차 | PRD 작성됨 | [f-8-capsule-after-load.md](f-8-capsule-after-load.md) |
 | F-9 | 성경 본문 바텀시트 | 묵상 화면의 플로팅 버튼을 누르면 바텀시트에 그날 묵상 범위의 성경 구절(개역개정)이 보인다 | 1차 | PRD 작성됨 | [f-9-bible-passage.md](f-9-bible-passage.md) |
-| F-10 | 서명 만료 관리 (개발 빌드 전용) | 설정 화면에서 서명 만료 D-day 를 보고, 버튼으로 맥에 재서명을 요청하고, 자동 갱신 실패를 알림으로 받는다 | 1차 | PRD 작성됨 | [f-10-resign-settings.md](f-10-resign-settings.md) |
+| F-10 | 서명 만료 관리 (개발 빌드 전용) | 설정 화면에서 서명 만료 D-day 를 보고, 버튼으로 맥에 재서명을 요청하고, 자동 갱신 실패를 알림으로 받는다 | 1차 | 완료 | [f-10-resign-settings.md](f-10-resign-settings.md) |
+| F-10b | 서명 설정 화면 수정 | 앱 시작 직후 맥 상태 무한 로딩 수정, "갱신" 버튼 옆 스피너로 진행 표시 | 1차 | PRD 작성됨 | [f-10b-resign-settings-fix.md](f-10b-resign-settings-fix.md) |
 
 상태 값: 미작성 → PRD 작성됨 → 구현 중 → 완료. 기능 PRD를 쓰면 문서 칸에 상대 링크를 넣는다.
 

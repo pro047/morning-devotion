@@ -7,9 +7,12 @@
 import SwiftUI
 
 struct ResignSettingsView: View {
-    let model: ResignSettingsModel
+    @State private var model: ResignSettingsModel
 
-    init(model: ResignSettingsModel) { self.model = model }
+    // Autoclosure: State keeps the first model even if the parent re-evaluates
+    init(model: @autoclosure @escaping () -> ResignSettingsModel) {
+        _model = State(wrappedValue: model())
+    }
 
     var body: some View {
         List {
@@ -22,8 +25,14 @@ struct ResignSettingsView: View {
                 }
             }
             Section {
-                Button("지금 갱신") { Task { await model.resign() } }
-                    .disabled(model.isSending)
+                HStack {
+                    Button(ResignSettingsModel.resignButtonTitle) { Task { await model.resign() } }
+                        .disabled(model.isSending)
+                    if model.isSending {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
             } footer: {
                 if let message = model.resignMessage {
                     Text(message).font(.footnote)
