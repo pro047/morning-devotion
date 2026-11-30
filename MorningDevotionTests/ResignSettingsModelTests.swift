@@ -733,4 +733,16 @@ struct ResignSettingsModelTests {
         #expect(sleeper.calls == [2])
     }
 }
+@Suite("Settings version text")
+struct ResignSettingsVersionTextTests {
+    @Test func showsShortVersionOnly() {
+        let info: [String: Any] = ["CFBundleShortVersionString": "0.3.0", "CFBundleVersion": "3"]
+        #expect(ResignSettingsModel.versionText(info) == "0.3.0")
+    }
+
+    @Test func unknownWhenMissingOrEmpty() {
+        #expect(ResignSettingsModel.versionText(nil) == "알 수 없음")
+        #expect(ResignSettingsModel.versionText(["CFBundleShortVersionString": ""]) == "알 수 없음")
+    }
+}
 #endif
