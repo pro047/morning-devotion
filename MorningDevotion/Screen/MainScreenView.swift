@@ -24,6 +24,18 @@ struct MainScreenView: View {
         }
         .background(Theme.mainBackground.ignoresSafeArea())
         .navigationTitle("묵상")
+        #if DEBUG
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    ResignSettingsView(model: ResignLaunch.makeSettingsModel())
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityLabel("설정")
+            }
+        }
+        #endif
         .task { await model.load() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {

@@ -14,5 +14,8 @@ struct ContentView: View {
         NavigationStack {
             MainScreenView(model: model)
         }
+        #if DEBUG
+        .task { await ResignLaunch.onAppLaunch() }
+        #endif
     }
 }

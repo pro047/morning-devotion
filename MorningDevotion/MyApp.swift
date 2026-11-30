@@ -10,5 +10,10 @@ import SwiftUI
                 ContentView()
             }
         }
+        #if DEBUG
+        .backgroundTask(.appRefresh(ResignStatusRefresh.taskID)) {
+            await ResignLaunch.handleBackgroundRefresh()
+        }
+        #endif
     }
 }
