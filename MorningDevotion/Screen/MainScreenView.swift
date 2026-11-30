@@ -77,12 +77,13 @@ struct MainScreenView: View {
                 ProgressView()
             case .ready(let c):
                 navRow(testament, arrows: arrows) {
+                    // Only the title is swapped, so the arrows stay put.
                     Text(c.title)
                         .font(Theme.passageFont)
                         .multilineTextAlignment(.center)
+                        .id(c.entry.date)
+                        .transition(.push(from: pushEdge(testament)))
                 }
-                .id(c.entry.date)
-                .transition(.push(from: pushEdge(testament)))
                 movingAndNotice(testament)
             case .networkError:
                 Text(state.message ?? "")
@@ -136,7 +137,8 @@ struct MainScreenView: View {
                 }
                 .disabled(model.isMoving(testament))
             }
-            content().frame(maxWidth: .infinity)
+            // Clip so the sliding title does not draw over the arrows.
+            content().frame(maxWidth: .infinity).clipped()
             if arrows.allows(.next) {
                 GlassArrowButton(direction: .next) {
                     Task { await model.navigate(testament, .next) }
