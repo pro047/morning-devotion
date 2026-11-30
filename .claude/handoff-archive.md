@@ -345,3 +345,16 @@
   - 검증: `xcodebuild test … OS=27.2` 413 tests / 20 suites 통과 (2026-11-27 09:01)
   - 책 코드: `bible.list.js` 66개 코드 = 앱 표 66개 코드 전부 일치, 이름은 요한1·2·3서(사이트) ↔ 요한일·이·삼서(앱·교회 제목) 3개만 다름
   - 기록 안 된 확인: F-9 [사실] 실기기 항목별 결과 (진성 "조아조아"만)
+
+<!-- 2026-11-30 이동 (/done) -->
+## 최신 스트림 — 2026-11-27: sap 검증 뒤 시뮬레이터 자동 종료 (resolved)
+
+- **요청**: "앱 구현하고 시뮬레이터 바로 종료 안하는지 확인해줘" → 처음엔 "앱이 바로 꺼지지 않는지"로 잘못 읽고 앱 실행 확인 → 진성 정정 "시뮬레이터를 바로 종료시키는지" → 지금 끄기 + 자동 종료(A안) → 커밋·PR·병합·pull·worktree/브랜치 삭제
+- **결정**: 확정 결정 표 2026-11-27 "sap 검증 뒤 시뮬레이터 자동 종료" 행
+- **변경**: c09a9e6 `.sap/config` (`TEST_CMDS` 에 shutdown, 출력 숨김) · PR #10 병합 b52b097 · 메인 checkout `git pull --ff-only` (103d546..b52b097)
+- **지뢰**: 지뢰 절 "`xcodebuild test` 는 이미 켜져 있던 시뮬레이터를 끄지 않는다" (이번에 추가)
+- **실측**:
+  - 앱 실행: main 103d546 빌드 exit 0 → iOS 27.2 시뮬레이터 설치·실행 exit 0, PID 87421 이 48초 유지, 크래시 리포트 없음
+  - sap 는 `TEST_CMDS` 를 줄마다 `bash -c` 로 실행 (코드 확인 `orchestrate.sh:1523-1529`), 설치본·스킬 폴더에 `simctl`·`shutdown` 0건 (실측 grep)
+  - 새 줄: 시작 전 Shutdown → exit 0·끝난 뒤 Shutdown(이때 붙인 shutdown 은 code=405) / 시작 전 Booted → exit 0·끝난 뒤 Shutdown·SimError 0줄 / `false` 대체 → exit 1 유지 / `sap doctor` 통과
+  - 미확인: `VERIFY_TIMEOUT` 초과 시 시뮬레이터가 남는 경우는 코드로만 확인
