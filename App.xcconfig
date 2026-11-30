@@ -1,3 +1,5 @@
 // Committed. Real key lives in Secrets.xcconfig (gitignored); missing file is allowed.
 YOUTUBE_API_KEY =
+RESIGN_MAC_HOST =
+RESIGN_TOKEN =
 #include? "Secrets.xcconfig"

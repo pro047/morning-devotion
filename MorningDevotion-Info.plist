@@ -4,5 +4,24 @@
 <dict>
 	<key>YouTubeAPIKey</key>
 	<string>$(YOUTUBE_API_KEY)</string>
+	<key>ResignMacHost</key>
+	<string>$(RESIGN_MAC_HOST)</string>
+	<key>ResignToken</key>
+	<string>$(RESIGN_TOKEN)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>서명 갱신을 요청하려고 같은 Wi-Fi 의 맥에 연결합니다</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.pro047.morningdevotion.resign-status</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 </dict>
 </plist>
