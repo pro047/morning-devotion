@@ -40,6 +40,7 @@
 - **sap 단계 샌드박스는 `www.bskorea.or.kr` 접속을 막는다** (실측 2026-11-26 F-9 설계 로그): `curl … bible.list.js` → `exit=56`, `deny network-outbound www.bskorea.or.kr:443 (user denied)`. 단계 에이전트는 외부 사이트 확인을 못 하고 `미확인` 으로 남긴다 → 런처 세션(샌드박스 밖)에서 대신 확인한다 (F-9 책 코드 66개는 런처가 대조)
 - **설계 에이전트가 API 오류로 죽으면 `DESIGN.md.crashed` 게이트에서 exit 4** (실측 2026-11-26 F-9, `ENOTFOUND`·`terminal_reason=api_error`, 턴 13): 산출물이 `STATUS: DONE` 이면 `.crashed` 로 파킹하고 "신뢰할까?" 를 묻는다. 전문을 보여주고 정확히 y 를 받은 뒤 `mv DESIGN.md.crashed DESIGN.md` → 같은 `sap run` 재실행이면 그 설계를 재사용하고 judge 부터 돈다
 - **`set -o pipefail` 에 `grep -v` 를 끼우면 출력이 비었을 때 exit 1 로 뒤 명령이 건너뛴다** (실측 2026-11-27): `xcodebuild build -quiet | grep -v IDERunDestination | tail && devicectl … install` → 빌드는 됐는데 설치가 안 돎. `-quiet` 빌드 출력은 `IDERunDestination` 경고 1줄뿐이라 다 걸러진다. 빌드와 설치를 파이프 없이 따로 돌린다
+- **`NavigationLink` destination 에서 `@Observable` 모델을 만들어 `let` 으로 넘기면, 부모가 다시 그려질 때 화면 모델이 바뀌고 `.task` 결과가 사라진다** (실측 2026-11-30, F-10b `a5b88a2` 로 수정·PR #12): 증상 = 앱이 새로 시작된 직후 설정 진입 시 "맥 상태" 무한 로딩 — 맥 로그엔 `GET /status 200` 이 찍힘(네트워크 정상). 재현 = 앱 완전 종료 → 열기 → 바로 설정. 수정 = 뷰가 모델을 `@State` 로 소유(`ResignSettingsView.swift:10-14`, 첫 모델 유지). 같은 프로세스의 재진입·홈→복귀로는 재현 안 됐다. 새 화면을 만들 때 destination 안에서 모델을 만들지 말고 뷰가 `@State` 로 소유한다
 
 ## 확정 결정
 
