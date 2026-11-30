@@ -18,6 +18,12 @@ final class ResignSettingsModel {
     private let sleep: (TimeInterval) async -> Void
 
     static let resignButtonTitle = "갱신"
+
+    /// App version for the settings screen (CFBundleShortVersionString only, no build number).
+    nonisolated static func versionText(_ info: [String: Any]?) -> String {
+        guard let version = info?["CFBundleShortVersionString"] as? String, !version.isEmpty else { return "알 수 없음" }
+        return version
+    }
     static let defaultPollInterval: TimeInterval = 2
     static let defaultPollTimeout: TimeInterval = 120
 

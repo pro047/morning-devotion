@@ -16,6 +16,7 @@ struct ResignSettingsView: View {
 
     var body: some View {
         List {
+            LabeledContent("버전", value: ResignSettingsModel.versionText(Bundle.main.infoDictionary))
             LabeledContent("서명 만료", value: model.expiryText)
             LabeledContent("맥 상태") {
                 if let text = model.statusText {
