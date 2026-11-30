@@ -82,6 +82,15 @@ final class MainScreenModel {
         newRow = newResult
     }
 
+    /// Entry point for the main screen's .task, which reruns every time a pushed screen
+    /// (devotion, settings) pops. Full load only while a row has never finished loading;
+    /// otherwise keep rows and refetch only what changed (same rules as returning from background).
+    func appear() async {
+        if case .loading = oldRow { return await load() }
+        if case .loading = newRow { return await load() }
+        await refreshOnReturn()
+    }
+
     func retry(_ testament: Testament) async {
         setNotice(nil, for: testament)
         setRow(.loading, for: testament)

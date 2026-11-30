@@ -353,6 +353,58 @@ struct MainScreenModelTests {
         #expect(await Self.since(homepage, before) == ["search=2020/07/14"])
     }
 
+    // MARK: - Reappear (2026-11-30): .task reruns when a pushed screen pops
+
+    // First appear behaves like load()
+    @Test func appearFirstTimeLoadsBothRows() async throws {
+        let env = try Env(2026, 11, 20, 7)
+        defer { env.cleanup() }
+        let homepage = try Self.standardHomepage()
+        let model = env.model(homepage: homepage, youtube: try Self.youtube())
+
+        await model.appear()
+
+        #expect(try #require(Self.content(model.oldRow)).title == Self.oldTitle0911)
+        #expect(try #require(Self.content(model.newRow)).title == Self.newTitle0713)
+    }
+
+    // Returning from settings/devotion screen with nothing changed: rows stay, nothing is refetched
+    @Test func appearAgainKeepsRowsWithoutRefetch() async throws {
+        let env = try Env(2026, 11, 20, 7)
+        defer { env.cleanup() }
+        let homepage = try Self.standardHomepage()
+        let model = env.model(homepage: homepage, youtube: try Self.youtube())
+        await model.appear()
+        let oldBefore = model.oldRow
+        let newBefore = model.newRow
+        let before = await homepage.requested.count
+
+        await model.appear()
+
+        #expect(model.oldRow == oldBefore)
+        #expect(model.newRow == newBefore)
+        #expect(await Self.since(homepage, before) == [])
+    }
+
+    // Returning after "다 봤어요": that row moves to the next entry, the other row is kept
+    @Test func appearAfterFinishShowsNextEntry() async throws {
+        let env = try Env(2026, 11, 20, 7)
+        defer { env.cleanup() }
+        let homepage = try Self.standardHomepage()
+        let model = env.model(homepage: homepage, youtube: try Self.youtube())
+        await model.appear()
+        let screen = try #require(model.makeScreenModel(for: .newTestament))
+        await screen.load()
+        screen.markSeen()
+        let before = await homepage.requested.count
+
+        await model.appear()
+
+        #expect(try #require(Self.content(model.newRow)).title == Self.newTitle0714)
+        #expect(try #require(Self.content(model.oldRow)).title == Self.oldTitle0911)
+        #expect(await Self.since(homepage, before) == ["search=2020/07/14"])
+    }
+
     // MARK: - AC-12 garbage stored value
 
     // AC-12: garbage lastSeenOld → default 2025/09/10 is used for the search, raw value not rewritten
