@@ -1,6 +1,6 @@
 # morning-devotion 핸드오프
 
-최종 갱신: 2026-11-30
+최종 갱신: 2026-12-06
 
 ## 지뢰
 
@@ -42,6 +42,7 @@
 - **`set -o pipefail` 에 `grep -v` 를 끼우면 출력이 비었을 때 exit 1 로 뒤 명령이 건너뛴다** (실측 2026-11-27): `xcodebuild build -quiet | grep -v IDERunDestination | tail && devicectl … install` → 빌드는 됐는데 설치가 안 돎. `-quiet` 빌드 출력은 `IDERunDestination` 경고 1줄뿐이라 다 걸러진다. 빌드와 설치를 파이프 없이 따로 돌린다
 - **`NavigationLink` destination 에서 `@Observable` 모델을 만들어 `let` 으로 넘기면, 부모가 다시 그려질 때 화면 모델이 바뀌고 `.task` 결과가 사라진다** (실측 2026-11-30, F-10b `a5b88a2` 로 수정·PR #12): 증상 = 앱이 새로 시작된 직후 설정 진입 시 "맥 상태" 무한 로딩 — 맥 로그엔 `GET /status 200` 이 찍힘(네트워크 정상). 재현 = 앱 완전 종료 → 열기 → 바로 설정. 수정 = 뷰가 모델을 `@State` 로 소유(`ResignSettingsView.swift:10-14`, 첫 모델 유지). 같은 프로세스의 재진입·홈→복귀로는 재현 안 됐다. 새 화면을 만들 때 destination 안에서 모델을 만들지 말고 뷰가 `@State` 로 소유한다
 - **이미 받은 프로파일이 유효하면 다시 빌드해도 서명 만료가 늘지 않는다** (실측 2026-11-30): `-allowProvisioningUpdates` 빌드는 캐시된 `iOS Team Provisioning Profile: com.pro047.morningdevotion` 을 그대로 써서 `ExpirationDate` 가 같다. `~/Library/Developer/Xcode/UserData/Provisioning Profiles/` 에서 그 profile 을 지우고 빌드하면 새 7일 profile 을 받는다 (2026-12-06T22:47Z → 2026-12-07T01:30Z). `~/bin/morning-resign/resign.sh` 가 이걸 한다
+- **디스크 정리로 Xcode 로그인 정보가 지워지면 맥 재서명이 "빌드 실패" 로 죽는다** (실측 2026-12-06): `resign.log` 12-06 09:06 `Invalid credentials in keychain … missing Xcode-Username`, 13:58 `error: No Accounts: Add a new account in Accounts settings.` + `No profiles for 'com.pro047.morningdevotion'`. `~/Library/Preferences/com.apple.dt.Xcode.plist` 생성 시각 `Dec 6 09:08:41`(새로 만들어짐). Xcode › Settings › **Apple Accounts** 에는 계정·Personal Team 이 그대로 보이고 "Sign Out…"·"Sign In…" 이 함께 있다 → **Sign In…** 으로 비밀번호 재입력하면 바로 `BUILD SUCCEEDED` (Sign Out 은 누르지 않는다). 무엇이 지웠는지는 미확인(진성 "디스크 정리하면서" — `devclean-check.log` 0바이트). `resign.sh` 는 빌드 전에 캐시 profile 을 지우므로 실패한 뒤엔 `Provisioning Profiles/` 가 비어 있다. 같은 기간 09:00 자동 점검 2회(12-05·12-06)는 `Unable to find a destination matching { id:00008120-… }` 로도 실패 — 그 시각 아이폰 상태는 미확인
 
 ## 확정 결정
 
@@ -104,14 +105,15 @@
 | 2026-11-30 | 설정 화면 맨 위 "버전" 줄은 `MARKETING_VERSION` 만 (빌드 번호는 빼기로 — 진성). 한 줄 `LabeledContent` (하위 "정보 >" 화면 아님) | 커밋 8559c10 |
 | 2026-11-30 | **v0.3.0**(F-7·F-8·F-9·F-10·F-10b, 빌드 3) · **v0.3.1**(버전 줄, 빌드 4) 릴리즈. v0.2.0 과 같은 절차(`release/v<버전>` → `--no-ff` → annotated tag) + **이번부터 GitHub Release 페이지도 만든다**(노트 파일 그대로) | 태그 v0.3.0=15e9838·v0.3.1=22afa58 (push 완료), `docs/release-notes/v0.3.0.md`·`v0.3.1.md` |
 | 2026-11-30 | **v0.3.2**(빌드 5) 릴리즈 — 메인 재진입 로딩 수정 e540c5b·메인 화살표 고정 15b2974. 같은 절차 + GitHub Release. 릴리즈 뒤 로컬 `release/v<버전>` 브랜치는 지운다(진성) | 태그 v0.3.2=7ad0872 (push 완료), `docs/release-notes/v0.3.2.md` |
+| 2026-12-06 | `resign.sh` 빌드 실패 문구를 원인별로 — `No Accounts`/`Invalid credentials in keychain` → "Xcode 로그인 필요 — 설정 › Apple Accounts에서 Sign In", `needs to be unlocked` → "아이폰 잠금 해제 필요", `Unable to find a destination` → "아이폰을 못 찾음 — 같은 Wi-Fi·아이폰 Wi-Fi 확인", 여럿이면 ` · ` 로 전부, 없으면 기존 "빌드 실패 (resign.log)". 앱은 `status.json` message 를 그대로 보이므로 앱 변경 없음 (진성 승인) | `~/bin/morning-resign/resign.sh` `classify_build_failure` (저장소 밖, git 기록 없음) |
 
 ## 머신 상태
 
-기준: 2026-11-30 14:00 KST (브랜치·실기기 줄), 12:30 KST (sap 엔진·맥 재서명 줄). 맥 메모리·documents-86 줄은 2026-11-22 17:08 기준
+기준: 2026-12-06 14:17 KST (실기기·맥 재서명 줄), 2026-11-30 14:00 KST (브랜치 줄), 12:30 KST (sap 엔진·맥 재서명 줄). 맥 메모리·documents-86 줄은 2026-11-22 17:08 기준
 
 - 브랜치 `main` = `7ad0872` (태그 `v0.3.2`, `release/v0.3.2` 병합 — 그 아래 a26315a 버전·노트, 15b2974 화살표 고정, e540c5b 재진입 로딩) + 이 핸드오프 커밋(push 안 함). 로컬 `release/v0.3.2` 삭제. 그 아래 `22afa58` = `v0.3.1`, `15e9838` = `v0.3.0`, `c7c1c5c` 핸드오프, `a70e66b` PR #12 F-10b 병합, `0247dca` PR #11 F-10 병합, `b52b097` PR #10. GitHub Release 페이지 v0.3.0·v0.3.1·v0.3.2 있음(v0.2.0·v0.1.0 은 페이지 여부 미확인). `git worktree list` 메인 1개, 원격 `pipeline/*` 0개(`fetch --prune` 뒤 — f-9 원격 브랜치도 없음) — 실측 2026-11-30. sap 보관본: `~/.local/state/sap/archive/morning-devotion-pipeline-f-10-resign-settings/…/clean-20261130T112736`, `…-f-10b-resign-settings-fix/…/clean-20261130T121539`. 마지막 검증: `xcodebuild test`(iPhone 17 / iOS 27.2) **529 tests / 26 suites** 통과, exit 0 (`release/v0.3.2` 버전 변경 후, 실측 2026-11-30)
 - 아이콘 생성 스크립트 `icon.swift` 는 세션 scratchpad(`/private/tmp/claude-501/-Users-ijinseong-Documents-morning-devotion/269000b7-…/scratchpad/`)에만 있다 — 재부팅·정리로 사라질 수 있음. 다시 만들 때 색·심벌은 확정 결정 표 "앱 아이콘" 행, 그리기 방법은 지뢰 "NSGraphicsContext"
-- 실기기 iPhone 14 Pro / iOS 27.2 (`00008120-000451DC3A98C01E`, 이름 "iPhone (7)", 이번 IP `192.168.0.8`): **v0.3.2(빌드 5) = main 7ad0872** 설치, 무선, 2026-11-30 13:59 KST (`resign.sh` exit 0, 앱 Info.plist 0.3.2/5 실측). 서명 만료 **2026-12-07T04:58:52Z (12-07 13:58 KST)** — `~/bin/morning-resign/status.json`. 진성이 설정 화면 버전 줄·"갱신" 스피너·맥 상태 표시를 실기기에서 확인. 다시 설치·서명:
+- 실기기 iPhone 14 Pro / iOS 27.2 (`00008120-000451DC3A98C01E`, 이름 "iPhone (7)"): **main 83bf13f 빌드**(앱 코드는 v0.3.2 = 7ad0872 와 같음 — 83bf13f 는 핸드오프 문서만) 설치, 무선, 2026-12-06 14:16 KST (`resign.sh` exit 0, `App installed`·`Launched application` 실측). 서명 만료 **2026-12-13T05:16:50Z (12-13 14:16 KST)** — `~/bin/morning-resign/status.json` `state: ok`. 다시 설치·서명:
   1. `bash ~/bin/morning-resign/resign.sh` (메인 체크아웃을 빌드 — profile 삭제·빌드·설치·앱 실행·status.json 기록. 로그 `~/bin/morning-resign/resign.log`)
   2. 앱 설정의 "갱신" 버튼도 같은 스크립트를 부른다 (맥 서버 경유)
   - `build-device/` 는 gitignore. 연결은 무선(같은 Wi-Fi) 기본. 메인 `Secrets.xcconfig` 에 `RESIGN_MAC_HOST = ijinseong-ui-MacBookAir.local`·`RESIGN_TOKEN`(= `~/bin/morning-resign/token`) 추가됨 — worktree 에서 실기기 빌드하면 먼저 복사
@@ -121,14 +123,14 @@
 - F-7 스크린숏 5장·디버그 훅 사본(`f7copy-1795651565980`, `MainScreenView.swift` 에 `SCENE` 환경변수 훅)은 세션 scratchpad(`/private/tmp/claude-501/-Users-ijinseong-Documents-morning-devotion/e7686f17-…/scratchpad/`)에만 있다 — 재부팅·정리로 사라질 수 있음
 - YouTube 할당량: 2026-11-23 런처가 조사로 `search.list` 10회(약 1,000 단위, 추정 단가) + 실기기 확인 중 앱 호출(횟수 미측정)
 - sap 엔진: 지금 설치본 **`beac3a5`** (2026-11-30 설치 — 자동 커밋 `git rm` 경로 수정 2fc3ad0·`sap clean` 기준 브랜치 beac3a5) — 실측 `readlink ~/.local/share/sap/current`. F-10·F-10b 주행·자동 커밋·`sap clean`(기록된 base `main`) 이 이 엔진으로 정상 동작 (실측 2026-11-30)
-- 맥 재서명 장치 (`~/bin/morning-resign/`, 저장소 밖, 실측 2026-11-30): `config.env`(기기 ID·포트 8787·DUE_DAYS 3) · `resign.sh` · `server.py`(로그 `server.err`, 시각 포함) · `token`(600) · `status.json`. LaunchAgents `~/Library/LaunchAgents/local.morningresign.{check,server}.plist`, `launchctl bootstrap gui/501` 로 로드됨. **포트 8765 는 다른 프로세스(`python3 -m http.server 8765 --bind 127.0.0.1`, 이 세션이 띄운 것 아님)가 쓰고 있어 피했다**. 맥북이 잠들면 서버 응답 없음·09:00 점검은 깨어난 뒤로 밀림(추정)
+- 맥 재서명 장치 (`~/bin/morning-resign/`, 저장소 밖, 실측 2026-11-30): `config.env`(기기 ID·포트 8787·DUE_DAYS 3) · `resign.sh` · `server.py`(로그 `server.err`, 시각 포함) · `token`(600) · `status.json`. LaunchAgents `~/Library/LaunchAgents/local.morningresign.{check,server}.plist`, `launchctl bootstrap gui/501` 로 로드됨. **포트 8765 는 다른 프로세스(`python3 -m http.server 8765 --bind 127.0.0.1`, 이 세션이 띄운 것 아님)가 쓰고 있어 피했다**. 맥북이 잠들면 서버 응답 없음·09:00 점검은 깨어난 뒤로 밀림(추정) · **2026-12-06 `resign.sh` 수정**: 빌드 실패 문구 원인별 분류(`classify_build_failure`, 빌드 직전 로그 크기 `build_start` 뒤 구간만 읽음). 수정 전 원본은 세션 scratchpad `/private/tmp/claude-501/s/277605717300/scratchpad/resign.sh.bak` 에만 있다(재부팅·정리로 사라질 수 있음)
 - `documents-86` 에 보낸 것: red 게이트가 빌드 실패로 통과·재시도 승인 뒤 기준선부터 도는 문제 (msg_id 8324a7c9…). 답: 둘 다 코드 확인(orchestrate.sh:2059-2079, :2253), 수정은 그쪽 사용자 결정 대기 — 그 세션의 메시지가 근거
 
 ## 현재 우선순위
 
 1. F-9 CHECKLIST 남은 [사실] (`.pipeline/f-9-bible-passage/CHECKLIST.md`): D:326 각주·소제목 많은 다른 장도 같은 마크업, D:327 구약·신약 시트 범위 절·`너를 낳은`·`증언하면`, D:328 비행기 모드 시트 안 안내, D:329 닫은 뒤 스크롤 위치, D:330 시트 스크롤·절반→전체, D:331 버튼 겹침·로딩/오류 화면 숨김, D:332 장 넘김(두 장·세 장 이상 — D:309 n) 실제 묵상. 진성 항목별 확인 없음 (2026-11-27 "조아조아"뿐). D:324(63권 코드 66개 전부 `bible.list.js` 와 일치)·D:325(새 테스트 실행됨)는 런처가 실측으로 풀었으나 체크는 안 함. 앱 이름 표는 교회 제목 표기 `요한일서`(사이트는 `요한1서`) — 교회 검색 `요한일서` 5건·`요한1서` 0건 실측
 2. F-6 CHECKLIST 남은 [사실]: D:168 본문만 검색할 때 다른 해 같은 본문 영상이 섞여 그날 영상이 5개 밖으로 밀리는지 (미측정 — 2020·2025 표본은 전부 1번째), D:169 Google Cloud 콘솔 YouTube Data API 할당량 실제 한도·사용량 (미확인). 밀리는 사례가 나오면 캐시·`maxResults` 를 다시 정한다
-3. **F-10 알림 실물 확인 — 2026-12-05·12-06 09:00** (만료 12-07 13:58 KST 기준 2일·1일 전). 단, 맥 자동 재서명이 12-04 09:00 에 돌면(만료 3일 이내) 만료가 늘어 알림 시각도 밀린다 — 자동 재서명이 실제로 돌았는지(`resign.log` `start`·`ok`)를 먼저 본다. 남은 F-10/F-10b [사실]: 맥 꺼짐·다른 Wi-Fi 에서 10초 안팎 연결 실패 안내, BGTask 시뮬레이션 실패 알림 1회(`_simulateLaunchForTaskWithIdentifier`), Release 빌드에 설정 코드 없음(문자열 0건만 실측·대조군 없음). 체크리스트는 sap 보관본(머신 상태 "브랜치" 줄)
+3. **맥 자동 재서명·F-10 알림 실물 확인 — 2026-12-11 09:00 전후** (만료 12-13 14:16 KST 기준). `--if-due` 는 남은 일수를 내림 정수로 비교(`left -ge DUE_DAYS(3)` 이면 skip, 코드 확인 `resign.sh`)라 12-10 09:00 은 3일 남아 skip, **12-11 09:00 에 자동 재서명** 예상(추정, 산수). 확인할 것: ① `resign.log` 12-11 `start`·`ok` — 12-06 Xcode Sign In 이 유지되는지 첫 근거 ② 실패하면 `status.json` message 가 새 원인 문구로 나오고 앱 설정·알림에 그대로 보이는지(실제 실패 경로로는 미검증) ③ 앱 알림(만료 2일·1일 전 09:00 = 12-11·12-12)은 12-11 재서명이 성공하면 밀린다. 남은 F-10/F-10b [사실]: 맥 꺼짐·다른 Wi-Fi 에서 10초 안팎 연결 실패 안내, BGTask 시뮬레이션 실패 알림 1회(`_simulateLaunchForTaskWithIdentifier`), Release 빌드에 설정 코드 없음(문자열 0건만 실측·대조군 없음). 체크리스트는 sap 보관본(머신 상태 "브랜치" 줄)
 4. F-7 CHECKLIST 남은 [사실] (`.pipeline/f-7-finish-in-capsule/CHECKLIST.md`): D:171 캡슐 "다 봤어요" 누르는 높이 44pt 이상(Accessibility Inspector), D:169 후반 본문 끝에 버튼 없음(실기기 스크롤 — diff 로는 삭제 확인), D:174 네트워크 오류 화면에서 점 — **F-8 로 무효**(오류 화면에 캡슐 자체가 없음, `docs/prd/f-8-capsule-after-load.md` 7장). D:172~175 의 나머지는 2026-11-26 진성 통과
 5. 오전 실물 확인 (M4 `.pipeline/f-1-m4-screen/CHECKLIST.md`): D:415 2025/09/11 영상 앱 안 재생(오류 153 없음 — **F-6 으로 이 영상이 생방송 `PR9GK_S83NU` → 설교 `T8fZYU9Pd0E` 로 바뀜, 항목 유효성 먼저 본다**), D:416 2020/07/13 영상 **재생 버튼**(플레이어 표시까지는 2026-11-20 실측), D:419 빈 저장소 오전 실행 시 구약 2025/09/11. 직전에 `simctl uninstall`. F-3 뒤로는 메인 줄을 눌러 들어간다. 화면은 Xcode ⌘R 로만 볼 수 있다 (지뢰 "Simulator.app 없음")
 6. F-3 남은 실물 확인 — **F-4 로 읽음 줄·다시 보기 동작이 바뀌어 항목마다 유효한지 먼저 본다** (`.pipeline/f-3-main-page/CHECKLIST.md`): D:387 정오 경계에서 "지금" 이동, D:391 자정 넘겨 복귀 시 두 줄 재로딩, D:390 늘어난 suite 3개의 이름(개수 12→15 는 실측). D:383~386·388·389 는 2026-11-22 확인
@@ -142,13 +144,12 @@
 14. 보류: 아이콘 생성 스크립트 리포 보관 여부 (진성 답 대기, 후보 `scripts/`) · 다크·틴트 아이콘 변형 (지금 라이트 1장뿐, 미요청)
 15. 보류(미재현): 묵상 화면 본문에서 아래로 스크롤할 때 가끔 스크롤이 잘 안 됨 (진성 2026-11-26, "너무 가끔이라 재현 안 됨"). 코드로만 본 의심 지점: `DevotionScreenView.swift:153` 본문 `simultaneousGesture(DragGesture(minimumDistance: 20))` 가 ScrollView 스크롤과 같은 터치를 받음 — 원인 여부는 추정(SwiftUI 런타임 동작, 실측 없음). 배제: 세로 스크롤이 이동으로 오인식(`NavigationRules.swift:19-20` 가 nil), 스크롤 중 상태 변경(모델에 없음). 다시 겪으면 시작점이 본문 글자인지 날짜 줄·영상 아래인지 기억 → 본문에서만 나면 가설 유지. 다음 확인 수단 후보: 제스처를 뺀 비교 빌드(그동안 본문 스와이프 이동 불가) · 고치면 F-5 스와이프 동작이 함께 바뀐다
 
+## 최신 스트림 — 2026-12-06: 맥 재서명 실패(Xcode 로그인 정보 삭제)와 실패 문구 원인별 분류 (resolved)
 
-## 최신 스트림 — 2026-11-30: 서명 만료 자동화(F-10·F-10b)와 v0.3.0~v0.3.2 릴리즈 (resolved)
+세션 시작 커밋 `83bf13f` (git status clean, 이 세션 커밋 없음 — 실측 `git log`·`git status -sb`)
 
-세션 시작 커밋 `cde53e0` (2026-11-27 핸드오프 — 이 세션의 첫 커밋 2baddd5 의 부모, 실측 `git log`)
-
-- **요청**: 서명 만료로 앱이 안 열림 → 실기기 재설치 · 만료 전 모바일에서 재서명 · 완전 자동화 + 앱 설정 화면 버튼 + 알람 · 설정 "맥 상태" 무한 로딩 수정·갱신 버튼 스피너 · 설정에 버전 표시 · 버전업·릴리즈 노트 · 설정→메인 복귀 때 두 줄 로딩 · 메인 이전·다음에서 화살표까지 밀림 → v0.3.2
-- **결정**: 확정 결정 표 2026-11-30 행 5개 (맥 재서명 장치, F-10/F-10b 설계 답, F-10b 소유권·스피너, 버전 줄, v0.3.0·v0.3.1 + GitHub Release)
-- **변경**: PRD 2baddd5 → F-10 구현 1de4e12 → PRD 반영 2f8cac4 → PR #11 병합 0247dca · PRD d7ca84b → F-10b 구현 a5b88a2 → PRD 반영 6b962e6 → PR #12 병합 a70e66b · 핸드오프 지뢰 c7c1c5c · v0.3.0 a4f416a/15e9838 · 버전 줄 8559c10 · v0.3.1 c58bbd0/22afa58 · 재진입 로딩 e540c5b · 화살표 고정 15b2974 · v0.3.2 a26315a/7ad0872. 저장소 밖: `~/bin/morning-resign/`·LaunchAgents 2개, 메인 `Secrets.xcconfig` 에 RESIGN 키 2개. 원격 브랜치 `pipeline/f-10-resign-settings`·`pipeline/f-10b-resign-settings-fix` 삭제
-- **지뢰**: 지뢰 절 "이미 받은 프로파일이 유효하면…"(새), "실기기가 잠겨 있으면…"(11-30 반대 관측 덧붙임), "NavigationLink destination…"(c7c1c5c)
-- **실측**: F-10b 재현 = 앱 완전 종료 → 열기 → 바로 설정 → 무한 로딩, 맥 로그엔 `GET /status 200` (11:23:32) → 수정 빌드 같은 절차에서 표시 (`12:13:04 192.168.0.8 GET /status 200`). 홈→복귀로는 재현 안 됨(첫 가설 반증). 첫 권한 직후 1회(맥 로그 0건)는 같은 원인인지 미확인. 테스트 524 → 526 → 529 tests / 26 suites 통과. 재진입 로딩 원인 = 메인 `.task` 가 위 화면이 닫힐 때마다 다시 돌며 `load()`(두 줄 `.loading`) — `appear()` 로 첫 진입만 전체 로딩. 화살표 = `.id`·`.transition` 이 `navRow` 전체에 붙어 있었음 → 제목 `Text` 로 옮김. 묵상 화면 캡슐은 `.safeAreaInset` 이라 원래 고정(코드 확인, 변경 없음). 두 수정 모두 진성 실기기 확인. sap 엔진 버그 2건(자동 커밋 `git rm`, clean 기준 브랜치)은 hymn 세션 제보로 sap 저장소에서 수정·설치(beac3a5)
+- **요청**: 앱에서 갱신하려는데 "맥 상태 실패" → `resign.log` 확인 · 매번 로그인해야 하는지 · Xcode 로그인 방법 · 갱신 실패 원인을 앱에서 알 수 있게
+- **결정**: 확정 결정 표 2026-12-06 행 (`resign.sh` 실패 문구 원인별, 여럿이면 전부)
+- **변경**: 저장소 밖 `~/bin/morning-resign/resign.sh` 만 — `classify_build_failure` 추가, xcodebuild 실패 시 이번 실행 로그 구간으로 문구 결정. 저장소 코드 변경 없음
+- **지뢰**: 지뢰 절 "디스크 정리로 Xcode 로그인 정보가 지워지면…"(새)
+- **실측**: 실패 이력 = 12-05 09:03 `Unable to find a destination` · 12-06 09:06 같은 오류 + `missing Xcode-Username` · 12-06 13:58(앱 "갱신") `No Accounts`. 14:10 재실행도 `No Accounts` → 진성 Xcode Apple Accounts "Sign In…" → 14:12 `resign.sh` exit 0, 만료 2026-12-13T05:12:25Z. 수정 뒤 검증: `bash -n` exit 0, 실제 실패 로그 3구간 → 각각 "아이폰을 못 찾음" / "Xcode 로그인 필요 · 아이폰을 못 찾음" / "Xcode 로그인 필요", 패턴 없음 → "빌드 실패 (resign.log)", 합성 잠금 문구 → "아이폰 잠금 해제 필요", 앞 실행분 무시(오프셋) 확인, 정상 경로 `resign.sh` exit 0 (14:17, 만료 2026-12-13T05:16:50Z). `xcodebuild test` 는 안 돌림(앱 코드 변경 없음). 정정: `defaults read com.apple.dt.Xcode DVTDeveloperAccountManagerAppleIDLists` 가 비어 있는 것은 이 Xcode 에서 계정 유무의 근거가 못 됨(저장 위치 미확인)

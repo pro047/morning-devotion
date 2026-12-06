@@ -358,3 +358,14 @@
   - sap 는 `TEST_CMDS` 를 줄마다 `bash -c` 로 실행 (코드 확인 `orchestrate.sh:1523-1529`), 설치본·스킬 폴더에 `simctl`·`shutdown` 0건 (실측 grep)
   - 새 줄: 시작 전 Shutdown → exit 0·끝난 뒤 Shutdown(이때 붙인 shutdown 은 code=405) / 시작 전 Booted → exit 0·끝난 뒤 Shutdown·SimError 0줄 / `false` 대체 → exit 1 유지 / `sap doctor` 통과
   - 미확인: `VERIFY_TIMEOUT` 초과 시 시뮬레이터가 남는 경우는 코드로만 확인
+
+<!-- 2026-12-06 이동 (/done) -->
+## 최신 스트림 — 2026-11-30: 서명 만료 자동화(F-10·F-10b)와 v0.3.0~v0.3.2 릴리즈 (resolved)
+
+세션 시작 커밋 `cde53e0` (2026-11-27 핸드오프 — 이 세션의 첫 커밋 2baddd5 의 부모, 실측 `git log`)
+
+- **요청**: 서명 만료로 앱이 안 열림 → 실기기 재설치 · 만료 전 모바일에서 재서명 · 완전 자동화 + 앱 설정 화면 버튼 + 알람 · 설정 "맥 상태" 무한 로딩 수정·갱신 버튼 스피너 · 설정에 버전 표시 · 버전업·릴리즈 노트 · 설정→메인 복귀 때 두 줄 로딩 · 메인 이전·다음에서 화살표까지 밀림 → v0.3.2
+- **결정**: 확정 결정 표 2026-11-30 행 5개 (맥 재서명 장치, F-10/F-10b 설계 답, F-10b 소유권·스피너, 버전 줄, v0.3.0·v0.3.1 + GitHub Release)
+- **변경**: PRD 2baddd5 → F-10 구현 1de4e12 → PRD 반영 2f8cac4 → PR #11 병합 0247dca · PRD d7ca84b → F-10b 구현 a5b88a2 → PRD 반영 6b962e6 → PR #12 병합 a70e66b · 핸드오프 지뢰 c7c1c5c · v0.3.0 a4f416a/15e9838 · 버전 줄 8559c10 · v0.3.1 c58bbd0/22afa58 · 재진입 로딩 e540c5b · 화살표 고정 15b2974 · v0.3.2 a26315a/7ad0872. 저장소 밖: `~/bin/morning-resign/`·LaunchAgents 2개, 메인 `Secrets.xcconfig` 에 RESIGN 키 2개. 원격 브랜치 `pipeline/f-10-resign-settings`·`pipeline/f-10b-resign-settings-fix` 삭제
+- **지뢰**: 지뢰 절 "이미 받은 프로파일이 유효하면…"(새), "실기기가 잠겨 있으면…"(11-30 반대 관측 덧붙임), "NavigationLink destination…"(c7c1c5c)
+- **실측**: F-10b 재현 = 앱 완전 종료 → 열기 → 바로 설정 → 무한 로딩, 맥 로그엔 `GET /status 200` (11:23:32) → 수정 빌드 같은 절차에서 표시 (`12:13:04 192.168.0.8 GET /status 200`). 홈→복귀로는 재현 안 됨(첫 가설 반증). 첫 권한 직후 1회(맥 로그 0건)는 같은 원인인지 미확인. 테스트 524 → 526 → 529 tests / 26 suites 통과. 재진입 로딩 원인 = 메인 `.task` 가 위 화면이 닫힐 때마다 다시 돌며 `load()`(두 줄 `.loading`) — `appear()` 로 첫 진입만 전체 로딩. 화살표 = `.id`·`.transition` 이 `navRow` 전체에 붙어 있었음 → 제목 `Text` 로 옮김. 묵상 화면 캡슐은 `.safeAreaInset` 이라 원래 고정(코드 확인, 변경 없음). 두 수정 모두 진성 실기기 확인. sap 엔진 버그 2건(자동 커밋 `git rm`, clean 기준 브랜치)은 hymn 세션 제보로 sap 저장소에서 수정·설치(beac3a5)
