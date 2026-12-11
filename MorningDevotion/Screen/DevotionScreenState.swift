@@ -8,13 +8,13 @@ import Foundation
 nonisolated enum VideoSlot: Equatable, Sendable {
     case video(id: String)
     case notFound
-    case networkError
+    case networkError(FailureCause)
 
     var message: String? {
         switch self {
         case .video: return nil
         case .notFound: return "영상을 찾지 못했습니다"
-        case .networkError: return "인터넷 연결을 확인해 주세요"
+        case .networkError(let cause): return FailureMessage.text(cause.kind, on: .video)
         }
     }
 }
@@ -66,7 +66,7 @@ nonisolated enum BibleSheetState: Equatable, Sendable {
     case closed
     case loading(title: String)
     case showing(BiblePassageText)
-    case failed(title: String)
+    case failed(title: String, cause: FailureCause)
 
     var isPresented: Bool {
         if case .closed = self { return false }
@@ -76,13 +76,13 @@ nonisolated enum BibleSheetState: Equatable, Sendable {
     var title: String? {
         switch self {
         case .closed: return nil
-        case .loading(let title), .failed(let title): return title
+        case .loading(let title), .failed(let title, _): return title
         case .showing(let text): return text.title
         }
     }
 
     var message: String? {
-        if case .failed = self { return "인터넷 연결을 확인해 주세요" }
+        if case .failed(_, let cause) = self { return FailureMessage.text(cause.kind, on: .bible) }
         return nil
     }
 }
@@ -90,12 +90,12 @@ nonisolated enum BibleSheetState: Equatable, Sendable {
 nonisolated enum DevotionScreenState: Equatable, Sendable {
     case loading
     case showing(DevotionScreenContent)
-    case networkError
+    case networkError(FailureCause)
 
     var message: String? {
         switch self {
         case .loading, .showing: return nil
-        case .networkError: return "인터넷 연결을 확인해 주세요"
+        case .networkError(let cause): return FailureMessage.text(cause.kind, on: .article)
         }
     }
 }

@@ -445,7 +445,8 @@ struct DevotionVideoFinderTests {
         let result = await DevotionVideoFinder.findVideo(
             for: try Self.entry(Self.entry0913), apiKey: "k", using: searcher)
         #expect(result == .notFound)
-        #expect(result != .searchFailed)
+        let isSearchFailed: Bool = { if case .searchFailed = result { return true }; return false }()
+        #expect(!isSearchFailed)
         #expect(result != .found(videoID: "LIVE"))
         #expect(await searcher.requested.count == 1)
     }
@@ -455,7 +456,7 @@ struct DevotionVideoFinderTests {
         let searcher = FakeSearcher(.failure(URLError(.timedOut)))
         let result = await DevotionVideoFinder.findVideo(
             for: try Self.entry(Self.entry0913), apiKey: "k", using: searcher)
-        #expect(result == .searchFailed)
+        #expect(result == .searchFailed(.connection))
         #expect(result != .notFound)
         #expect(await searcher.requested.count == 1)
     }
@@ -492,7 +493,7 @@ struct DevotionVideoFinderTests {
         let searcher = FakeSearcher(.failure(URLError(.notConnectedToInternet)))
         let result = await DevotionVideoFinder.findVideo(
             for: try Self.entry(Self.entry0713), apiKey: "k", using: searcher)
-        #expect(result == .searchFailed)
+        #expect(result == .searchFailed(.connection))
         #expect(result != .notFound)
         #expect(await searcher.requested.count == 1)
     }
@@ -502,7 +503,7 @@ struct DevotionVideoFinderTests {
         let searcher = FakeSearcher(.failure(YouTubeSearchError.badStatus(403)))
         let result = await DevotionVideoFinder.findVideo(
             for: try Self.entry(Self.entry0713), apiKey: "k", using: searcher)
-        #expect(result == .searchFailed)
+        #expect(result == .searchFailed(.httpStatus(403)))
         #expect(result != .notFound)
     }
 
@@ -511,7 +512,7 @@ struct DevotionVideoFinderTests {
         let searcher = FakeSearcher(.data(Data("not json".utf8)))
         let result = await DevotionVideoFinder.findVideo(
             for: try Self.entry(Self.entry0713), apiKey: "k", using: searcher)
-        #expect(result == .searchFailed)
+        #expect(result == .searchFailed(.parse(.videoResponse)))
         #expect(result != .notFound)
     }
 
@@ -520,7 +521,7 @@ struct DevotionVideoFinderTests {
         let searcher = FakeSearcher(.data(Data(#"{"kind":"x"}"#.utf8)))
         let result = await DevotionVideoFinder.findVideo(
             for: try Self.entry(Self.entry0713), apiKey: "k", using: searcher)
-        #expect(result == .searchFailed)
+        #expect(result == .searchFailed(.parse(.videoResponse)))
         #expect(result != .notFound)
     }
 

@@ -28,7 +28,7 @@ struct MainScreenView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink {
-                    ResignSettingsView(model: ResignLaunch.makeSettingsModel())
+                    ResignSettingsView(model: ResignLaunch.makeSettingsModel(), failureLog: FailureLogStore(defaults: .standard))
                 } label: {
                     Image(systemName: "gearshape")
                 }

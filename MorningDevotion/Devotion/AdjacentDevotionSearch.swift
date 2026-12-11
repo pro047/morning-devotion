@@ -13,7 +13,7 @@ nonisolated enum MoveDirection: Equatable, Sendable {
 nonisolated enum MoveOutcome: Equatable, Sendable {
     case moved(DevotionEntry)
     case notFound
-    case networkError
+    case networkError(FailureCause)
 }
 
 nonisolated enum AdjacentDevotionSearch {
@@ -31,7 +31,7 @@ nonisolated enum AdjacentDevotionSearch {
     }
 
     /// Searches date-1 ... date-maxDays by date; the first day with an entry older than `date` wins.
-    /// Fetch errors are rethrown unchanged and stop the loop.
+    /// Fetch errors and list-page parse failures (ParseStage) are thrown and stop the loop.
     static func findPrevious(
         before date: DevotionDate,
         using fetcher: some DevotionHTMLFetching
@@ -41,7 +41,7 @@ nonisolated enum AdjacentDevotionSearch {
                 throw DevotionLoadError.invalidURL
             }
             let html = try await fetcher.fetchHTML(from: url)
-            let entries = DevotionListParser.parseEntries(fromHTML: html)
+            let entries = try DevotionListParser.parsePage(fromHTML: html).get()
             if let previous = previousEntry(in: entries, before: date) {
                 return previous
             }
@@ -49,7 +49,7 @@ nonisolated enum AdjacentDevotionSearch {
         return nil
     }
 
-    /// Never throws: nil → .notFound, any thrown error → .networkError.
+    /// Never throws: nil → .notFound, any thrown error → .networkError(cause).
     static func move(
         _ direction: MoveDirection,
         from date: DevotionDate,
@@ -64,7 +64,7 @@ nonisolated enum AdjacentDevotionSearch {
             guard let entry = found else { return .notFound }
             return .moved(entry)
         } catch {
-            return .networkError
+            return .networkError(.from(error))
         }
     }
 
@@ -74,8 +74,8 @@ nonisolated enum AdjacentDevotionSearch {
             return nil
         case .notFound:
             return direction == .previous ? "이전 묵상을 찾지 못했습니다" : "다음 묵상을 찾지 못했습니다"
-        case .networkError:
-            return "인터넷 연결을 확인해 주세요"
+        case .networkError(let cause):
+            return FailureMessage.text(cause.kind, on: .move)
         }
     }
 }

@@ -9,7 +9,7 @@ import Foundation
 nonisolated enum DevotionVideoResult: Equatable, Sendable {
     case found(videoID: String)
     case notFound          // no matching sermon video in the search results
-    case searchFailed      // network / HTTP / malformed response
+    case searchFailed(FailureCause)   // network / HTTP / malformed response
 }
 
 /// Network boundary for YouTube Data API search.list. Tests inject a fake.
@@ -155,13 +155,13 @@ nonisolated enum DevotionVideoFinder {
         using searcher: some YouTubeSearchFetching
     ) async -> DevotionVideoResult {
         guard let url = searchURL(query: searchQuery(for: entry), apiKey: apiKey) else {
-            return .searchFailed
+            return .searchFailed(.invalidURL)
         }
         let data: Data
         do {
             data = try await searcher.fetchSearchResponse(from: url)
         } catch {
-            return .searchFailed
+            return .searchFailed(.from(error))
         }
         do {
             if let id = try pickVideoID(for: entry, searchResponse: data) {
@@ -169,7 +169,7 @@ nonisolated enum DevotionVideoFinder {
             }
             return .notFound
         } catch {
-            return .searchFailed
+            return .searchFailed(.from(error))
         }
     }
 }

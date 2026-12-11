@@ -25,6 +25,7 @@ final class DevotionScreenModel {
     private let fetcher: any DevotionHTMLFetching
     private let searcher: any YouTubeSearchFetching
     private let apiKey: String?
+    private let failureLog: any FailureRecording
 
     init(
         testament: Testament,
@@ -32,7 +33,8 @@ final class DevotionScreenModel {
         store: ReadingProgressStore,
         fetcher: any DevotionHTMLFetching,
         searcher: any YouTubeSearchFetching,
-        apiKey: String?
+        apiKey: String?,
+        failureLog: any FailureRecording = NoFailureRecording()
     ) {
         self.testament = testament
         self.entry = entry
@@ -40,6 +42,7 @@ final class DevotionScreenModel {
         self.fetcher = fetcher
         self.searcher = searcher
         self.apiKey = apiKey
+        self.failureLog = failureLog
     }
 
     func load() async {
@@ -49,21 +52,31 @@ final class DevotionScreenModel {
 
     /// Fetches the article and video slot for `entry` without touching `state`.
     private func buildState(for entry: DevotionEntry) async -> DevotionScreenState {
-        guard let no = entry.articleNo, let url = DevotionArticleURL.url(articleNo: no) else {
-            return .networkError
+        guard let no = entry.articleNo else {
+            return articleFailure(.missingArticleNumber, for: entry)
+        }
+        guard let url = DevotionArticleURL.url(articleNo: no) else {
+            return articleFailure(.invalidURL, for: entry)
         }
         let html: String
         do {
             html = try await fetcher.fetchHTML(from: url)
         } catch {
-            return .networkError
+            return articleFailure(.from(error), for: entry)
         }
-        guard let article = DevotionArticleParser.parse(html: html) else {
-            return .networkError
+        let article: DevotionArticle
+        switch DevotionArticleParser.parseResult(html: html) {
+        case .success(let parsed): article = parsed
+        case .failure(let stage): return articleFailure(.parse(stage), for: entry)
         }
 
         let slot = await videoSlot(for: entry)
         return .showing(DevotionScreenContent(testament: testament, entry: entry, article: article, video: slot))
+    }
+
+    private func articleFailure(_ cause: FailureCause, for entry: DevotionEntry) -> DevotionScreenState {
+        failureLog.record(.article, cause, identifier: FailureIdentifier.article(entry))
+        return .networkError(cause)
     }
 
     func retry() async {
@@ -94,11 +107,18 @@ final class DevotionScreenModel {
             return
         }
         bibleSheet = .loading(title: title)
-        let text = await BiblePassageLoader.load(passage, title: title, using: fetcher)
-        if let text { bibleCache = (date, text) }
+        let result = await BiblePassageLoader.loadResult(passage, title: title, using: fetcher)
+        switch result {
+        case .success(let text): bibleCache = (date, text)
+        case .failure(let cause):
+            failureLog.record(.bible, cause, identifier: FailureIdentifier.bible(passage, title: title))
+        }
         // Drop a late result if the sheet was closed or the entry changed meanwhile.
         guard case .loading = bibleSheet, entry.date == date else { return }
-        bibleSheet = text.map { .showing($0) } ?? .failed(title: title)
+        switch result {
+        case .success(let text): bibleSheet = .showing(text)
+        case .failure(let cause): bibleSheet = .failed(title: title, cause: cause)
+        }
     }
 
     func closeBible() {
@@ -166,6 +186,9 @@ final class DevotionScreenModel {
             if case .showing = built { succeeded = true }
             recordFeedback(direction, succeeded: succeeded)
         case .notFound, .networkError:
+            if case .networkError(let cause) = outcome {
+                failureLog.record(.move, cause, identifier: FailureIdentifier.move(from: entry.date, direction))
+            }
             isMoving = false
             notice = AdjacentDevotionSearch.message(for: outcome, direction: direction)
             recordFeedback(direction, succeeded: false)
@@ -189,7 +212,9 @@ final class DevotionScreenModel {
         switch result {
         case .found(let id): return .video(id: id)
         case .notFound: return .notFound
-        case .searchFailed: return .networkError
+        case .searchFailed(let cause):
+            failureLog.record(.video, cause, identifier: FailureIdentifier.video(entry))
+            return .networkError(cause)
         }
     }
 }

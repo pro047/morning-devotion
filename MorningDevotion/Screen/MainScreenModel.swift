@@ -17,6 +17,7 @@ final class MainScreenModel {
     private let apiKey: String?
     private let calendar: Calendar
     private let now: () -> Date
+    private let failureLog: any FailureRecording
 
     /// Progress each row was decided from; used by refreshOnReturn.
     private var oldBasis: DevotionDate?
@@ -35,7 +36,8 @@ final class MainScreenModel {
         searcher: any YouTubeSearchFetching,
         apiKey: String?,
         calendar: Calendar,
-        now: @escaping () -> Date
+        now: @escaping () -> Date,
+        failureLog: any FailureRecording = NoFailureRecording()
     ) {
         self.store = store
         self.fetcher = fetcher
@@ -43,6 +45,7 @@ final class MainScreenModel {
         self.apiKey = apiKey
         self.calendar = calendar
         self.now = now
+        self.failureLog = failureLog
     }
 
     func row(for testament: Testament) -> MainRowState {
@@ -128,6 +131,9 @@ final class MainScreenModel {
         setNotice(nil, for: testament)
         let outcome = await AdjacentDevotionSearch.move(direction, from: content.entry.date, using: fetcher)
         setMoving(false, for: testament)
+        if case .networkError(let cause) = outcome {
+            failureLog.record(.move, cause, identifier: FailureIdentifier.move(from: content.entry.date, direction))
+        }
 
         // Drop the result if load/retry replaced the row while the search ran.
         guard case .ready(let current) = row(for: testament), current.entry == content.entry else { return }
@@ -170,11 +176,13 @@ final class MainScreenModel {
         setMoving(true, for: testament)
         setNotice(nil, for: testament)
         let date = store.storedProgress().lastSeen(for: testament)
-        let outcome: Result<DevotionEntry?, Error>
+        let outcome: Result<DevotionEntry?, FailureCause>
         do {
             outcome = .success(try await SeenDevotionSearch.find(on: date, using: fetcher))
         } catch {
-            outcome = .failure(error)
+            let cause = FailureCause.from(error)
+            failureLog.record(.move, cause, identifier: FailureIdentifier.reveal(on: date))
+            outcome = .failure(cause)
         }
         setMoving(false, for: testament)
 
@@ -188,8 +196,8 @@ final class MainScreenModel {
         case .success(nil):
             setNotice(AdjacentDevotionSearch.message(for: .notFound, direction: .previous), for: testament)
             recordFeedback(.previous, succeeded: false, for: testament)
-        case .failure:
-            setNotice(AdjacentDevotionSearch.message(for: .networkError, direction: .previous), for: testament)
+        case .failure(let cause):
+            setNotice(AdjacentDevotionSearch.message(for: .networkError(cause), direction: .previous), for: testament)
             recordFeedback(.previous, succeeded: false, for: testament)
         }
     }
@@ -211,7 +219,8 @@ final class MainScreenModel {
             store: store,
             fetcher: fetcher,
             searcher: searcher,
-            apiKey: apiKey
+            apiKey: apiKey,
+            failureLog: failureLog
         )
     }
 
@@ -219,7 +228,11 @@ final class MainScreenModel {
     private func loadRow(_ testament: Testament) async -> MainRowState {
         let lastSeen = store.storedProgress().lastSeen(for: testament)
         setBasis(lastSeen, for: testament)
-        return await MainRowLoader.load(testament, lastSeen: lastSeen, using: fetcher)
+        let row = await MainRowLoader.load(testament, lastSeen: lastSeen, using: fetcher)
+        if case .networkError(let cause) = row {
+            failureLog.record(.main, cause, identifier: FailureIdentifier.main(after: lastSeen))
+        }
+        return row
     }
 
     private func setRow(_ row: MainRowState, for testament: Testament) {

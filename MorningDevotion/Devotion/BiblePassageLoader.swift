@@ -48,23 +48,31 @@ nonisolated enum BiblePassageSlicer {
 }
 
 nonisolated enum BiblePassageLoader {
-    /// Requests chapter … endChapter in ascending order, one at a time, and stops at the first failure.
-    /// nil = unknown book code, endChapter < chapter, fetch throws, or slice fails.
+    /// nil on any failure; see `loadResult`.
     static func load(_ passage: Passage, title: String,
                      using fetcher: some DevotionHTMLFetching) async -> BiblePassageText? {
-        guard let code = BibleBookCode.code(for: passage.book),
-              passage.endChapter >= passage.chapter else { return nil }
+        try? await loadResult(passage, title: title, using: fetcher).get()
+    }
+
+    /// Requests chapter … endChapter in ascending order, one at a time, and stops at the first failed request.
+    static func loadResult(_ passage: Passage, title: String,
+                           using fetcher: some DevotionHTMLFetching) async -> Result<BiblePassageText, FailureCause> {
+        guard let code = BibleBookCode.code(for: passage.book) else { return .failure(.missingBookCode) }
+        guard passage.endChapter >= passage.chapter else { return .failure(.parse(.bibleVerseRange)) }
         var chapters: [Int: [BibleVerse]] = [:]
         for c in passage.chapter...passage.endChapter {
-            guard let url = BiblePassageURL.url(bookCode: code, chapter: c) else { return nil }
+            guard let url = BiblePassageURL.url(bookCode: code, chapter: c) else { return .failure(.invalidURL) }
             do {
                 let html = try await fetcher.fetchHTML(from: url)
                 chapters[c] = BibleChapterParser.parse(html: html)
             } catch {
-                return nil
+                return .failure(.from(error))
             }
         }
-        guard let sections = BiblePassageSlicer.slice(passage, chapters: chapters) else { return nil }
-        return BiblePassageText(title: title, sections: sections)
+        guard !chapters.values.contains(where: \.isEmpty) else { return .failure(.parse(.bibleNoVerses)) }
+        guard let sections = BiblePassageSlicer.slice(passage, chapters: chapters) else {
+            return .failure(.parse(.bibleVerseRange))
+        }
+        return .success(BiblePassageText(title: title, sections: sections))
     }
 }

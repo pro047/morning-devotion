@@ -407,11 +407,11 @@ struct DevotionScreenModelTests {
                                     defaultSearch: try Self.emptyPage())
         let model = try Self.oldModel(env, homepage: homepage, youtube: try Self.youtube0713())
         await model.load()
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
 
         model.markSeen()
 
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         #expect(model.isFinished == false)
         Self.expectStoreUntouched(env)
     }
@@ -486,7 +486,7 @@ struct DevotionScreenModelTests {
                                     defaultSearch: try Self.emptyPage())
         let model = try Self.oldModel(env, homepage: homepage, youtube: try Self.youtube0713())
         await model.load()
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
 
         await homepage.setArticle(15155, .html(try Self.html("cast-body-15155")))
         await model.refreshIfStale()
@@ -506,8 +506,8 @@ struct DevotionScreenModelTests {
 
         await model.load()
 
-        #expect(model.state == .networkError)
-        #expect(model.state.message == "인터넷 연결을 확인해 주세요")
+        #expect(model.state == .networkError(.parse(.articleBodyDiv)))
+        #expect(model.state.message == "이 묵상 글을 읽지 못했어요")
         #expect(await youtube.requested.count == 0)
         Self.expectStoreUntouched(env)
 
@@ -526,7 +526,7 @@ struct DevotionScreenModelTests {
 
         await model.load()
 
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         #expect(await youtube.requested.count == 0)
         Self.expectStoreUntouched(env)
 
@@ -547,7 +547,7 @@ struct DevotionScreenModelTests {
 
         await model.load()
 
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.httpStatus(500)))
         #expect(await youtube.requested.count == 0)
         Self.expectStoreUntouched(env)
 
@@ -568,7 +568,7 @@ struct DevotionScreenModelTests {
 
         await model.load()
 
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.missingArticleNumber))
         #expect(await homepage.requested.count == 0)
         #expect(await youtube.requested.count == 0)
         Self.expectStoreUntouched(env)
@@ -601,7 +601,7 @@ struct DevotionScreenModelTests {
 
         await model.load()
 
-        try Self.expectNew(model.state, video: .networkError)
+        try Self.expectNew(model.state, video: .networkError(.connection))
         let c = try #require(Self.content(model.state))
         #expect(c.video.message == "인터넷 연결을 확인해 주세요")
         #expect(await youtube.requested.count == 1)
@@ -616,7 +616,7 @@ struct DevotionScreenModelTests {
 
         await model.load()
 
-        try Self.expectNew(model.state, video: .networkError)
+        try Self.expectNew(model.state, video: .networkError(.httpStatus(403)))
     }
 
     // AC-20 (M4 AC-13): no API key (nil or "") → YouTube never called, video slot "not found"
@@ -705,7 +705,7 @@ struct DevotionScreenModelTests {
 
         await model.load()
 
-        try Self.expectOld(model.state, video: .networkError)
+        try Self.expectOld(model.state, video: .networkError(.connection))
         let c = try #require(Self.content(model.state))
         #expect(c.video.message == "인터넷 연결을 확인해 주세요")
         #expect(await youtube.requested.count == 1)
@@ -738,7 +738,7 @@ struct DevotionScreenModelTests {
 
     // AC-24 (M4 AC-22): remaining screen-state messages
     @Test func ac24_screenStateMessages() {
-        #expect(DevotionScreenState.networkError.message == "인터넷 연결을 확인해 주세요")
+        #expect(DevotionScreenState.networkError(.connection).message == "인터넷 연결을 확인해 주세요")
         #expect(DevotionScreenState.loading.message == nil)
     }
 
@@ -756,7 +756,7 @@ struct DevotionScreenModelTests {
     // AC-24 (M4 AC-22): video-slot messages
     @Test func ac24_videoSlotMessages() {
         #expect(VideoSlot.notFound.message == "영상을 찾지 못했습니다")
-        #expect(VideoSlot.networkError.message == "인터넷 연결을 확인해 주세요")
+        #expect(VideoSlot.networkError(.connection).message == "인터넷 연결을 확인해 주세요")
         #expect(VideoSlot.video(id: "x").message == nil)
     }
 
@@ -1136,7 +1136,7 @@ struct DevotionScreenModelTests {
         let model = env.model(testament: .oldTestament, entry: try Self.old0912(),
                               homepage: homepage, youtube: try Self.youtube0713())
         await model.load()
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
 
         await model.move(.previous)
 
@@ -1309,7 +1309,7 @@ struct DevotionScreenModelTests {
         await model.move(.previous)
 
         #expect(model.entry.date == Self.date(2025, 9, 11))
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         #expect(model.isMoving == false)
         #expect(model.feedback?.succeeded == false)
         #expect(model.feedback == MoveFeedback(serial: 1, direction: .previous, succeeded: false))
@@ -1397,14 +1397,14 @@ struct DevotionScreenModelTests {
                                     defaultSearch: try Self.emptyPage())
         let model = try Self.oldModel(env, homepage: homepage, youtube: try Self.youtube0713())
         await model.load()
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         #expect(model.showsFinishButton == true)   // unread, but the screen has no content
         #expect(model.capsuleCenter == .dot)
 
         model.requestFinish()
 
         #expect(model.isConfirmingFinish == false)
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         Self.expectStoreUntouched(env)
     }
 
@@ -1523,7 +1523,7 @@ struct DevotionScreenModelTests {
             await model.load()
             #expect(model.capsuleCenter == .finish)
             await model.move(.previous)
-            #expect(model.state == .networkError)
+            #expect(model.state == .networkError(.connection))
             #expect(model.capsuleCenter == .dot)
             model.requestFinish()
             #expect(model.isConfirmingFinish == false)
@@ -1706,7 +1706,7 @@ struct DevotionScreenModelTests {
                                         defaultSearch: try Self.emptyPage())
             let model = try Self.oldModel(env, homepage: homepage, youtube: try Self.youtube0713())
             await model.load()
-            #expect(model.state == .networkError)
+            #expect(model.state == .networkError(.connection))
 
             model.confirmFinish()
 
@@ -1803,7 +1803,7 @@ struct DevotionScreenModelTests {
 
         await model.load()
 
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         #expect(model.showsFinishButton == true)
         #expect(model.showsCapsule == false)
     }
@@ -1818,7 +1818,7 @@ struct DevotionScreenModelTests {
         let model = env.model(testament: .oldTestament, entry: try Self.oldEntry(),
                               homepage: gate, youtube: try Self.youtube0713())
         await model.load()
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         #expect(model.showsCapsule == false)
 
         await inner.setArticle(15155, .html(try Self.html("cast-body-15155")))
@@ -1906,7 +1906,7 @@ struct DevotionScreenModelTests {
         await model.move(.previous)
 
         #expect(model.entry.date == Self.date(2025, 9, 11))
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         #expect(model.isMoving == false)
         #expect(model.showsCapsule == false)
     }
@@ -1951,7 +1951,7 @@ struct DevotionScreenModelTests {
                                     defaultSearch: try Self.emptyPage())
         let model = try Self.oldModel(env, homepage: homepage, youtube: try Self.youtube0713())
         await model.load()
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         #expect(model.showsCapsule == false)
 
         await homepage.setArticle(15155, .html(try Self.html("cast-body-15155")))
@@ -2005,7 +2005,7 @@ struct DevotionScreenModelTests {
         let model = env.model(testament: .oldTestament, entry: try Self.old0912(),
                               homepage: gate, youtube: try Self.youtube0713())
         await model.load()
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         await gate.close()
 
         let task = Task { await model.move(.previous) }
@@ -2013,7 +2013,7 @@ struct DevotionScreenModelTests {
         try #require(waiting == 1)
 
         #expect(model.isMoving == true)
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         #expect(model.capsuleCenter == .moving)
         #expect(model.showsCapsule == false)   // isMoving does not bring the capsule back
 
@@ -2078,7 +2078,7 @@ struct DevotionScreenModelTests {
                                     defaultSearch: try Self.emptyPage())
         let model = try Self.oldModel(env, homepage: homepage, youtube: try Self.youtube0713())
         await model.load()
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         #expect(model.showsBibleButton == false)
     }
 
@@ -2202,10 +2202,22 @@ struct DevotionScreenModelTests {
         let env = try Env(2026, 11, 26, 7)
         defer { env.cleanup() }
         let homepage = try Self.oldHomepage()
+        // F-11 AC-12: each failure keeps its cause and gets the matching .bible message
+        let expectedCause: FailureCause
+        let expectedMessage: String
         switch kind {
-        case 0: await homepage.setBible(23, .failure(URLError(.notConnectedToInternet)))
-        case 1: await homepage.setBible(23, .failure(DevotionLoadError.badStatus(500)))
-        default: await homepage.setBible(23, .html("<html></html>"))
+        case 0:
+            await homepage.setBible(23, .failure(URLError(.notConnectedToInternet)))
+            expectedCause = .connection
+            expectedMessage = Self.bibleMessage
+        case 1:
+            await homepage.setBible(23, .failure(DevotionLoadError.badStatus(500)))
+            expectedCause = .httpStatus(500)
+            expectedMessage = "성경 사이트가 응답하지 않아요 (HTTP 500)"
+        default:
+            await homepage.setBible(23, .html("<html></html>"))
+            expectedCause = .parse(.bibleNoVerses)
+            expectedMessage = "성경 본문을 읽지 못했어요"
         }
         let model = try Self.oldModel(env, homepage: homepage, youtube: try Self.youtube0713())
         await model.load()
@@ -2213,8 +2225,8 @@ struct DevotionScreenModelTests {
 
         await model.openBible()
 
-        #expect(model.bibleSheet == .failed(title: "잠언 23:24-35"))
-        #expect(model.bibleSheet.message == Self.bibleMessage)
+        #expect(model.bibleSheet == .failed(title: "잠언 23:24-35", cause: expectedCause))
+        #expect(model.bibleSheet.message == expectedMessage)
         #expect(model.bibleSheet.isPresented == true)
         #expect(model.bibleSheet.title == "잠언 23:24-35")
         #expect(model.state == shown)
@@ -2254,7 +2266,7 @@ struct DevotionScreenModelTests {
         let model = try Self.oldModel(env, homepage: homepage, youtube: try Self.youtube0713())
         await model.load()
         await model.openBible()
-        #expect(model.bibleSheet == .failed(title: "잠언 23:24-35"))
+        #expect(model.bibleSheet == .failed(title: "잠언 23:24-35", cause: .connection))
 
         model.closeBible()
         #expect(model.bibleSheet == .closed)
@@ -2323,7 +2335,7 @@ struct DevotionScreenModelTests {
         await model.move(.next)
 
         #expect(model.entry.date == Self.date(2025, 9, 12))
-        #expect(model.state == .networkError)
+        #expect(model.state == .networkError(.connection))
         #expect(model.bibleSheet == .closed)
         #expect(model.showsBibleButton == false)
     }
@@ -2370,7 +2382,7 @@ struct DevotionScreenModelTests {
             await homepage.setBible(23, .html(try Self.pro23()))
             let model = try Self.oldModel(env, homepage: homepage, youtube: try Self.youtube0713())
             await model.load()
-            #expect(model.state == .networkError)
+            #expect(model.state == .networkError(.connection))
             await model.openBible()
             #expect(model.bibleSheet == .closed)
             #expect(await Self.bibleRequests(homepage).isEmpty)
@@ -2408,10 +2420,10 @@ struct DevotionScreenModelTests {
         let model2 = try Self.oldModel(env, homepage: failing, youtube: try Self.youtube0713())
         await model2.load()
         await model2.openBible()
-        #expect(model2.bibleSheet == .failed(title: "잠언 23:24-35"))
+        #expect(model2.bibleSheet == .failed(title: "잠언 23:24-35", cause: .connection))
         await failing.setBible(23, .html(try Self.pro23()))
         await model2.openBible()
-        #expect(model2.bibleSheet == .failed(title: "잠언 23:24-35"))
+        #expect(model2.bibleSheet == .failed(title: "잠언 23:24-35", cause: .connection))
         #expect(await Self.bibleRequests(failing) == ["book=pro&chap=23"])
     }
 
@@ -2493,7 +2505,7 @@ struct DevotionScreenModelTests {
         #expect(loading.title == "x")
         #expect(loading.message == nil)
 
-        let failed = BibleSheetState.failed(title: "x")
+        let failed = BibleSheetState.failed(title: "x", cause: .connection)
         #expect(failed.isPresented == true)
         #expect(failed.title == "x")
         #expect(failed.message == "인터넷 연결을 확인해 주세요")
