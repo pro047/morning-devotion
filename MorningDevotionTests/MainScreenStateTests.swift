@@ -149,7 +149,7 @@ struct MainScreenStateTests {
     }
 
     // AC-50 / AC-5: non-ready states are returned unchanged
-    @Test(arguments: [MainRowState.networkError, .noNextDevotion, .loading])
+    @Test(arguments: [MainRowState.networkError(.connection), .noNextDevotion, .loading])
     func ac5_refreshedKeepsOtherStates(row: MainRowState) {
         let result = MainRowRules.refreshed(row, lastSeen: Self.date(2025, 9, 11))
         #expect(result == row)
@@ -187,7 +187,7 @@ struct MainScreenStateTests {
     }
 
     // AC-51: non-ready rows are kept as is, basis ignored (differs / nil)
-    @Test(arguments: [MainRowState.networkError, .noNextDevotion, .loading])
+    @Test(arguments: [MainRowState.networkError(.connection), .noNextDevotion, .loading])
     func ac51_returnActionKeepsOtherStates(row: MainRowState) {
         #expect(MainRowRules.returnAction(row, basis: Self.date(2025, 9, 10), lastSeen: Self.date(2025, 9, 11))
             == .keep(row))
@@ -198,7 +198,7 @@ struct MainScreenStateTests {
 
     // AC-5: row messages
     @Test func ac5_rowMessages() {
-        #expect(MainRowState.networkError.message == "인터넷 연결을 확인해 주세요")
+        #expect(MainRowState.networkError(.connection).message == "인터넷 연결을 확인해 주세요")
         #expect(MainRowState.noNextDevotion.message == "다음 묵상을 찾지 못했습니다")
         #expect(MainRowState.loading.message == nil)
         #expect(Self.readyRow(isRead: false).message == nil)
@@ -264,7 +264,7 @@ struct MainScreenStateTests {
 
         let next = await MainRowLoader.load(.oldTestament, lastSeen: Self.date(2025, 9, 10), using: failing)
 
-        #expect(next == .networkError)
+        #expect(next == .networkError(.connection))
         #expect(Self.searchValues(await failing.requested) == ["2025/09/11"])
     }
 
@@ -288,7 +288,7 @@ struct MainScreenStateTests {
         #expect(MainRowRules.arrows(for: Self.readyRow(isRead: true)) == .both)
         #expect(MainRowRules.arrows(for: .noNextDevotion) == .previousOnly)
         #expect(MainRowRules.arrows(for: .loading) == NavArrows.none)
-        #expect(MainRowRules.arrows(for: .networkError) == NavArrows.none)
+        #expect(MainRowRules.arrows(for: .networkError(.connection)) == NavArrows.none)
     }
 
     // AC-70: NavArrows constants and allows(_:)

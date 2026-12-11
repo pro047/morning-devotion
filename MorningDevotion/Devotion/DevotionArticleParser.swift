@@ -22,11 +22,16 @@ nonisolated enum DevotionArticleParser {
 
     /// nil when the margin:60px body div or the 본문 label is missing.
     static func parse(html: String) -> DevotionArticle? {
-        guard let inner = bodyInner(html) else { return nil }
+        try? parseResult(html: html).get()
+    }
+
+    /// Same rules as `parse`, naming the step that gave up.
+    static func parseResult(html: String) -> Result<DevotionArticle, ParseStage> {
+        guard let inner = bodyInner(html) else { return .failure(.articleBodyDiv) }
         let ns = inner as NSString
         let full = NSRange(location: 0, length: ns.length)
 
-        guard let pm = passageLabel.firstMatch(in: inner, range: full) else { return nil }
+        guard let pm = passageLabel.firstMatch(in: inner, range: full) else { return .failure(.articlePassageLabel) }
         let passageEnd = lineEnd(ns, from: NSMaxRange(pm.range))
         let passageText = clean(ns.substring(with: NSRange(location: NSMaxRange(pm.range), length: passageEnd - NSMaxRange(pm.range))))
 
@@ -43,7 +48,7 @@ nonisolated enum DevotionArticleParser {
         let start = brPattern.firstMatch(in: inner, range: brSearch).map { NSMaxRange($0.range) } ?? lineAfter
         let sermon = convertSermon(ns.substring(from: start))
 
-        return DevotionArticle(titleEntry: titleEntry(html), passageText: passageText, hymn: hymn, sermon: sermon)
+        return .success(DevotionArticle(titleEntry: titleEntry(html), passageText: passageText, hymn: hymn, sermon: sermon))
     }
 
     private static func titleEntry(_ html: String) -> DevotionEntry? {

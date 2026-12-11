@@ -451,7 +451,7 @@ struct MainScreenModelTests {
 
         await model.load()
 
-        #expect(model.newRow == .networkError)
+        #expect(model.newRow == .networkError(.connection))
         #expect(model.newRow.message == "인터넷 연결을 확인해 주세요")
         let old = try #require(Self.content(model.oldRow))
         #expect(old.entry.date == Self.date(2025, 9, 11))
@@ -503,14 +503,14 @@ struct MainScreenModelTests {
         await homepage.setSearch("2020/07/12", .failure(URLError(.notConnectedToInternet)))
         let model = env.model(homepage: homepage, youtube: try Self.youtube())
         await model.load()
-        #expect(model.newRow == .networkError)
+        #expect(model.newRow == .networkError(.connection))
         let oldBefore = model.oldRow
         let count = await homepage.requested.count
 
         try env.setTime(2026, 11, 20, 9)
         await model.refreshOnReturn()
 
-        #expect(model.newRow == .networkError)
+        #expect(model.newRow == .networkError(.connection))
         #expect(model.oldRow == oldBefore)
         #expect(await homepage.requested.count == count)
     }
@@ -960,12 +960,12 @@ struct MainScreenModelTests {
             await homepage.setSearch("2020/07/12", .failure(URLError(.notConnectedToInternet)))
             let model = env.model(homepage: homepage, youtube: try Self.youtube())
             await model.load()
-            #expect(model.newRow == .networkError)
+            #expect(model.newRow == .networkError(.connection))
             let count = await homepage.requested.count
             await model.move(.newTestament, .previous)
             await model.move(.newTestament, .next)
             #expect(await homepage.requested.count == count)
-            #expect(model.newRow == .networkError)
+            #expect(model.newRow == .networkError(.connection))
             #expect(model.notice(for: .newTestament) == nil)
             #expect(model.isMoving(.newTestament) == false)
         }
@@ -1326,12 +1326,12 @@ struct MainScreenModelTests {
             await homepage.setSearch("2020/07/12", .failure(URLError(.notConnectedToInternet)))
             let model = env.model(homepage: homepage, youtube: try Self.youtube())
             await model.load()
-            #expect(model.newRow == .networkError)
+            #expect(model.newRow == .networkError(.connection))
             let count = await homepage.requested.count
             await model.navigate(.newTestament, .previous)
             await model.navigate(.newTestament, .next)
             #expect(await homepage.requested.count == count)
-            #expect(model.newRow == .networkError)
+            #expect(model.newRow == .networkError(.connection))
             #expect(model.notice(for: .newTestament) == nil)
             #expect(model.isMoving(.newTestament) == false)
             #expect(model.feedback(for: .newTestament) == nil)

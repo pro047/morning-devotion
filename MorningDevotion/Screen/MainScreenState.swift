@@ -25,13 +25,13 @@ nonisolated struct MainRowContent: Equatable, Sendable {
 nonisolated enum MainRowState: Equatable, Sendable {
     case loading
     case ready(MainRowContent)
-    case networkError
+    case networkError(FailureCause)
     case noNextDevotion
 
     var message: String? {
         switch self {
         case .loading, .ready: return nil
-        case .networkError: return "인터넷 연결을 확인해 주세요"
+        case .networkError(let cause): return FailureMessage.text(cause.kind, on: .main)
         case .noNextDevotion: return "다음 묵상을 찾지 못했습니다"
         }
     }
@@ -73,7 +73,7 @@ nonisolated enum MainRowRules {
 }
 
 nonisolated enum MainRowLoader {
-    /// Always the next entry after `lastSeen`, unread. nil → `.noNextDevotion`, any thrown error → `.networkError`.
+    /// Always the next entry after `lastSeen`, unread. nil → `.noNextDevotion`, any thrown error → `.networkError(cause)`.
     static func load(
         _ testament: Testament,
         lastSeen: DevotionDate,
@@ -85,7 +85,7 @@ nonisolated enum MainRowLoader {
             }
             return .ready(MainRowContent(testament: testament, entry: entry, isRead: false))
         } catch {
-            return .networkError
+            return .networkError(.from(error))
         }
     }
 }

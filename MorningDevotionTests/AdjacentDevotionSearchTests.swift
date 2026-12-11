@@ -295,7 +295,7 @@ struct AdjacentDevotionSearchTests {
             ],
             defaultSearch: try Self.emptyPage())
         let outcome = await AdjacentDevotionSearch.move(direction, from: Self.date(2025, 9, 11), using: homepage)
-        #expect(outcome == .networkError)
+        #expect(outcome == .networkError(.connection))
         #expect(await homepage.requested.count == 1)
     }
 
@@ -304,8 +304,8 @@ struct AdjacentDevotionSearchTests {
         let e = Self.entry(Self.date(2025, 9, 11), no: 15155)
         #expect(AdjacentDevotionSearch.message(for: .notFound, direction: .previous) == "이전 묵상을 찾지 못했습니다")
         #expect(AdjacentDevotionSearch.message(for: .notFound, direction: .next) == "다음 묵상을 찾지 못했습니다")
-        #expect(AdjacentDevotionSearch.message(for: .networkError, direction: .previous) == "인터넷 연결을 확인해 주세요")
-        #expect(AdjacentDevotionSearch.message(for: .networkError, direction: .next) == "인터넷 연결을 확인해 주세요")
+        #expect(AdjacentDevotionSearch.message(for: .networkError(.connection), direction: .previous) == "인터넷 연결을 확인해 주세요")
+        #expect(AdjacentDevotionSearch.message(for: .networkError(.connection), direction: .next) == "인터넷 연결을 확인해 주세요")
         #expect(AdjacentDevotionSearch.message(for: .moved(e), direction: .previous) == nil)
         #expect(AdjacentDevotionSearch.message(for: .moved(e), direction: .next) == nil)
     }

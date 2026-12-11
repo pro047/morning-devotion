@@ -7,7 +7,8 @@ struct ContentView: View {
         searcher: URLSessionYouTubeSearchFetcher(),
         apiKey: YouTubeAPIKey.read(from: Bundle.main.infoDictionary),
         calendar: .current,
-        now: { Date() }
+        now: { Date() },
+        failureLog: FailureLogStore(defaults: .standard)
     )
 
     var body: some View {
