@@ -13,7 +13,7 @@ nonisolated enum DevotionArticleParser {
     private static let divTagPattern = try! NSRegularExpression(
         pattern: #"<div[\s>]|</div\s*>"#, options: [.caseInsensitive])
     private static let passageLabel = try! NSRegularExpression(
-        pattern: #"<span[^>]*>\s*본문\s*</span>"#)
+        pattern: #"<span[^>]*>\s*본\s*문\s*</span>"#)
     private static let hymnLabel = try! NSRegularExpression(
         pattern: #"<span[^>]*>\s*찬송가\s*</span>"#)
     private static let brPattern = try! NSRegularExpression(

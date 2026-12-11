@@ -44,6 +44,17 @@ struct DevotionArticleParserTests {
         #expect(!a.sermon.contains("<"))
     }
 
+    // MARK: - Spaced 본문 label (cast-body-11518)
+
+    // Label written as "본  문" (spaces between the letters) must still parse
+    @Test func spacedPassageLabel11518() throws {
+        let a = try Self.article("cast-body-11518")
+        #expect(a.passageText.hasSuffix("요한복음 11:28-44"))
+        #expect(a.hymn?.hasSuffix("183장 '빈들의 마른 풀 같이'") == true)
+        #expect(a.sermon.contains("나사로의 죽음으로 인해 실의와 슬픔에 빠져 있던 마리아에게"))
+        #expect(!a.sermon.contains("본  문"))
+    }
+
     // MARK: - AC-8 line structure
 
     // AC-8: <br> becomes "\n", blank lines kept, source newlines removed
