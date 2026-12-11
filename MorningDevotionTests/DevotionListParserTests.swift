@@ -290,4 +290,116 @@ struct DevotionListParserTests {
         #expect(new.entry?.date == DevotionDate(year: 2020, month: 7, day: 13))
         #expect(new.entry?.articleNo == 11480)
     }
+
+    // MARK: - F-11b list page verdict (AC-111, AC-112)
+
+    /// 0-entry date page with the table id renamed → no list table.
+    private static func noTablePage() throws -> String {
+        let html = try FixtureLoader.html("cast-search-date-20250914")
+        try #require(html.contains("id='mainIndexTable'"))
+        return html.replacingOccurrences(of: "id='mainIndexTable'", with: "id='listTable'")
+    }
+
+    /// 1-entry date page with the title date rewritten → table + link, nothing parses.
+    private static func badTitlesPage() throws -> String {
+        let html = try FixtureLoader.html("cast-search-date-20250912")
+        try #require(html.contains("2025/09/12"))
+        return html.replacingOccurrences(of: "2025/09/12", with: "2025.09.12")
+    }
+
+    /// proverbs-23 with an undated subjectColor link inserted before the table → some titles parse.
+    private static func partialPage() throws -> String {
+        let html = try FixtureLoader.html("cast-search-proverbs-23")
+        let tableOpen = "<table id='mainIndexTable'"
+        try #require(html.components(separatedBy: tableOpen).count == 2)
+        return html.replacingOccurrences(of: tableOpen, with: "<a class=subjectColor> 공지사항</a>" + tableOpen)
+    }
+
+    private static let parseableLink = #"<a href="?no=5" class=subjectColor> 2026/11/20(금) “잠언 1:8-19” / 작성: 김철수</a>"#
+
+    // AC-111: no <table id=mainIndexTable> → .failure(.listTable)
+    @Test func ac111_noListTableFails() throws {
+        #expect(DevotionListParser.parsePage(fromHTML: "") == .failure(.listTable))
+        #expect(DevotionListParser.parsePage(fromHTML: "<html></html>") == .failure(.listTable))
+        #expect(DevotionListParser.parsePage(fromHTML: try Self.noTablePage()) == .failure(.listTable))
+        #expect(DevotionListParser.parsePage(fromHTML: try FixtureLoader.html("cast-body-15155")) == .failure(.listTable))
+    }
+
+    // AC-111: CSS "#mainIndexTable" alone is not a table, even with a parseable link
+    @Test func ac111_cssOnlyIsNotATable() {
+        let html = "<style>#mainIndexTable td{}</style>\n" + Self.parseableLink
+        #expect(DevotionListParser.parseEntries(fromHTML: html).count == 1)
+        #expect(DevotionListParser.parsePage(fromHTML: html) == .failure(.listTable))
+    }
+
+    // AC-111: table + links, none parse → .failure(.listTitles)
+    @Test func ac111_noParsedTitlesFails() throws {
+        #expect(DevotionListParser.parsePage(fromHTML: try Self.badTitlesPage()) == .failure(.listTitles))
+        let html = """
+        <table id='mainIndexTable'>
+        <tr><td><a href="?no=1" class=subjectColor> 공지사항</a></td></tr>
+        <tr><td><a href="?no=2" class=subjectColor> 특별새벽기도회</a></td></tr>
+        </table>
+        """
+        #expect(DevotionListParser.parsePage(fromHTML: html) == .failure(.listTitles))
+    }
+
+    // AC-111: table + 0 links → .success([]) (a 0-result page is not a failure); double quotes accepted
+    @Test func ac111_emptyTableSucceeds() throws {
+        #expect(DevotionListParser.parsePage(fromHTML: try FixtureLoader.html("cast-search-date-20250914")) == .success([]))
+        #expect(DevotionListParser.parsePage(fromHTML: #"<table id="mainIndexTable"></table>"#) == .success([]))
+    }
+
+    // AC-111: some titles parse → .success(same array as parseEntries), undated link dropped
+    @Test func ac111_partialPageSucceeds() throws {
+        let partial = try Self.partialPage()
+        let result = DevotionListParser.parsePage(fromHTML: partial)
+        guard case .success(let entries) = result else {
+            Issue.record("partial page must succeed, got \(result)")
+            return
+        }
+        #expect(entries == DevotionListParser.parseEntries(fromHTML: partial))
+        #expect(entries.count == 6)
+        #expect(entries.first?.articleNo == 15155)
+        #expect(entries.first?.date == DevotionDate(year: 2025, month: 9, day: 11))
+    }
+
+    // AC-111 boundary (design §3 rule: any quote or none, case-insensitive, id not the first attribute)
+    @Test func ac111_tableIdAttributeVariants() {
+        #expect(DevotionListParser.parsePage(fromHTML: "<TABLE ID=mainIndexTable></TABLE>") == .success([]))
+        #expect(DevotionListParser.parsePage(fromHTML: "<table class='x' id='mainIndexTable' width=100%></table>") == .success([]))
+        let withLink = "<table cellpadding=0 id=\"mainIndexTable\">" + Self.parseableLink + "</table>"
+        let result = DevotionListParser.parsePage(fromHTML: withLink)
+        #expect(result == .success(DevotionListParser.parseEntries(fromHTML: withLink)))
+        #expect((try? result.get())?.map(\.articleNo) == [5])
+    }
+
+    // AC-111 boundary: the id must sit on a <table> tag, not on another element
+    @Test func ac111_idOnOtherElementIsNotATable() {
+        let html = "<div id='mainIndexTable'>" + Self.parseableLink + "</div>"
+        #expect(DevotionListParser.parsePage(fromHTML: html) == .failure(.listTable))
+    }
+
+    // AC-112: on every list fixture the verdict equals parseEntries (FR-1)
+    @Test(arguments: [
+        ("cast-list-latest", 9),
+        ("cast-search-date-20200714", 1),
+        ("cast-search-date-20250912", 1),
+        ("cast-search-date-20250914", 0),
+        ("cast-search-isaiah-19", 5),
+        ("cast-search-john-5", 9),
+        ("cast-search-proverbs-23", 6),
+    ])
+    func ac112_fixturesMatchParseEntries(fixture: String, expected: Int) throws {
+        let html = try FixtureLoader.html(fixture)
+        let entries = DevotionListParser.parseEntries(fromHTML: html)
+        #expect(entries.count == expected)
+        #expect(DevotionListParser.parsePage(fromHTML: html) == .success(entries))
+    }
+
+    // AC-112: parseEntries itself is unchanged for table-less input
+    @Test func ac112_parseEntriesUnchangedWithoutTable() {
+        #expect(DevotionListParser.parseEntries(fromHTML: "").isEmpty)
+        #expect(DevotionListParser.parseEntries(fromHTML: Self.parseableLink).map(\.articleNo) == [5])
+    }
 }

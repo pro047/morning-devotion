@@ -29,6 +29,8 @@ nonisolated enum ParseStage: String, Codable, Sendable, Error {
     case bibleVerseRange       // slice failed / endChapter < chapter
     case videoResponse         // search.list JSON
     case unspecified           // DevotionLoadError.unparseable
+    case listTable             // list/search page has no <table id=mainIndexTable>
+    case listTitles            // table and subjectColor links, but no title parsed
 
     var label: String {
         switch self {
@@ -38,6 +40,8 @@ nonisolated enum ParseStage: String, Codable, Sendable, Error {
         case .bibleVerseRange: return "절 범위 없음"
         case .videoResponse: return "응답 해석 실패"
         case .unspecified: return "단계 미상"
+        case .listTable: return "목록 표 없음"
+        case .listTitles: return "목록 제목 해석 실패"
         }
     }
 }
@@ -70,6 +74,7 @@ nonisolated enum FailureCause: Equatable, Codable, Sendable, Error {
             }
         }
         if error is DecodingError { return .parse(.videoResponse) }
+        if let stage = error as? ParseStage { return .parse(stage) }
         // Type name only: an error description may carry a URL with the API key.
         return .unknown(typeName: String(describing: type(of: error)))
     }

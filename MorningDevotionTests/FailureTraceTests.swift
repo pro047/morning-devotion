@@ -1174,3 +1174,338 @@ struct FailureTraceModelTests {
         #expect(env.failureLog.recent() == [])
     }
 }
+
+// MARK: - F-11b list page read failure (DESIGN §5 AC-111 … AC-118)
+
+/// Pages for the list verdict, built by substitution on existing fixtures (F-11b DESIGN §5).
+private enum F11bPages {
+    static func emptyPage() throws -> String { try FixtureLoader.html("cast-search-date-20250914") }
+
+    /// 0-entry page, table id renamed → .listTable.
+    static func noTable() throws -> String {
+        let html = try emptyPage()
+        try #require(html.contains("id='mainIndexTable'"))
+        return html.replacingOccurrences(of: "id='mainIndexTable'", with: "id='listTable'")
+    }
+
+    /// 1-entry page, title date rewritten → .listTitles.
+    static func badTitles() throws -> String {
+        let html = try FixtureLoader.html("cast-search-date-20250912")
+        try #require(html.contains("2025/09/12"))
+        return html.replacingOccurrences(of: "2025/09/12", with: "2025.09.12")
+    }
+
+    /// proverbs-23 + undated link before the table → parses 6, first #15155.
+    static func partial() throws -> String {
+        let html = try FixtureLoader.html("cast-search-proverbs-23")
+        let tableOpen = "<table id='mainIndexTable'"
+        try #require(html.components(separatedBy: tableOpen).count == 2)
+        return html.replacingOccurrences(of: tableOpen, with: "<a class=subjectColor> 공지사항</a>" + tableOpen)
+    }
+
+    static func broken(_ stage: ParseStage) throws -> String {
+        switch stage {
+        case .listTable: return try noTable()
+        case .listTitles: return try badTitles()
+        default:
+            Issue.record("no broken page for \(stage.rawValue)")
+            return ""
+        }
+    }
+
+    static func logLine(_ stage: ParseStage, _ identifier: String) -> String {
+        let label = stage == .listTable ? "목록 표 없음" : "목록 제목 해석 실패"
+        return "파싱 실패 · \(label) · \(identifier)"
+    }
+
+    /// `search=` values of the requested URLs, in request order.
+    static func searchDates(_ urls: [URL]) -> [String] {
+        urls.compactMap { url in
+            URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "search" })?.value
+        }
+    }
+
+    static let unreadable = "묵상 목록을 읽지 못했어요"
+}
+
+struct ListReadFailureCauseTests {
+
+    // AC-113: new stage labels
+    @Test func ac113_stageLabels() {
+        #expect(ParseStage.listTable.label == "목록 표 없음")
+        #expect(ParseStage.listTitles.label == "목록 제목 해석 실패")
+        #expect(ParseStage.listTable.rawValue == "listTable")
+        #expect(ParseStage.listTitles.rawValue == "listTitles")
+    }
+
+    // AC-113: cause labels, kind, from(), on-screen text
+    @Test func ac113_causeFromStage() {
+        #expect(FailureCause.parse(.listTable).label == "파싱 실패 · 목록 표 없음")
+        #expect(FailureCause.parse(.listTitles).label == "파싱 실패 · 목록 제목 해석 실패")
+        #expect(FailureCause.parse(.listTable).kind == .unreadable)
+        #expect(FailureCause.parse(.listTitles).kind == .unreadable)
+        #expect(FailureCause.from(ParseStage.listTable) == .parse(.listTable))
+        #expect(FailureCause.from(ParseStage.listTitles) == .parse(.listTitles))
+        #expect(FailureMessage.text(.unreadable, on: .main) == "묵상 목록을 읽지 못했어요")
+        #expect(FailureMessage.text(.unreadable, on: .move) == "묵상 목록을 읽지 못했어요")
+    }
+
+    // AC-113 boundary: from() maps every ParseStage to .parse(itself), not only the new ones
+    @Test func ac113_fromMapsExistingStagesToo() {
+        let stages: [ParseStage] = [.articleBodyDiv, .articlePassageLabel, .bibleNoVerses,
+                                    .bibleVerseRange, .videoResponse, .unspecified]
+        for stage in stages {
+            #expect(FailureCause.from(stage) == .parse(stage), "stage \(stage.rawValue)")
+        }
+    }
+
+    // AC-113 boundary: a record carrying a new stage round-trips through JSON
+    @Test func ac113_recordWithNewStageRoundTrips() throws {
+        let record = FailureRecord(date: Date(timeIntervalSince1970: 0), surface: .main,
+                                   cause: .parse(.listTitles), identifier: "after=2025/09/10")
+        let data = try JSONEncoder().encode([record])
+        #expect(try JSONDecoder().decode([FailureRecord].self, from: data) == [record])
+        #expect(record.logLine == "파싱 실패 · 목록 제목 해석 실패 · after=2025/09/10")
+    }
+
+    // MARK: AC-114 the three searches stop at the broken day
+
+    private static func expectThrows(_ stage: ParseStage, _ body: () async throws -> DevotionEntry?) async {
+        do {
+            let found = try await body()
+            Issue.record("expected \(stage.rawValue) to be thrown, got \(String(describing: found))")
+        } catch {
+            #expect(error as? ParseStage == stage)
+            #expect(FailureCause.from(error) == .parse(stage))
+        }
+    }
+
+    // AC-114: NextDevotionSearch.findNext stops on the first (broken) day
+    @Test(arguments: [ParseStage.listTable, .listTitles])
+    func ac114_findNextStops(stage: ParseStage) async throws {
+        let homepage = F11Homepage(search: ["2025/09/11": .html(try F11bPages.broken(stage))],
+                                   defaultSearch: try F11bPages.emptyPage())
+        await Self.expectThrows(stage) {
+            try await NextDevotionSearch.findNext(after: DevotionDate(year: 2025, month: 9, day: 10), using: homepage)
+        }
+        #expect(F11bPages.searchDates(await homepage.requested) == ["2025/09/11"])
+    }
+
+    // AC-114 boundary: broken page on day 2 → two requests, then stop
+    @Test(arguments: [ParseStage.listTable, .listTitles])
+    func ac114_findNextStopsOnSecondDay(stage: ParseStage) async throws {
+        let homepage = F11Homepage(search: ["2025/09/12": .html(try F11bPages.broken(stage))],
+                                   defaultSearch: try F11bPages.emptyPage())
+        await Self.expectThrows(stage) {
+            try await NextDevotionSearch.findNext(after: DevotionDate(year: 2025, month: 9, day: 10), using: homepage)
+        }
+        #expect(F11bPages.searchDates(await homepage.requested) == ["2025/09/11", "2025/09/12"])
+    }
+
+    // AC-114: AdjacentDevotionSearch.findPrevious stops on the broken day
+    @Test(arguments: [ParseStage.listTable, .listTitles])
+    func ac114_findPreviousStops(stage: ParseStage) async throws {
+        let homepage = F11Homepage(search: ["2025/09/11": .html(try F11bPages.broken(stage))],
+                                   defaultSearch: try F11bPages.emptyPage())
+        await Self.expectThrows(stage) {
+            try await AdjacentDevotionSearch.findPrevious(before: DevotionDate(year: 2025, month: 9, day: 12), using: homepage)
+        }
+        #expect(F11bPages.searchDates(await homepage.requested) == ["2025/09/11"])
+    }
+
+    // AC-114: AdjacentDevotionSearch.move → .networkError(.parse(stage)), not .notFound
+    @Test(arguments: [ParseStage.listTable, .listTitles])
+    func ac114_moveIsNetworkError(stage: ParseStage) async throws {
+        let homepage = F11Homepage(search: ["2025/09/12": .html(try F11bPages.broken(stage))],
+                                   defaultSearch: try F11bPages.emptyPage())
+        let outcome = await AdjacentDevotionSearch.move(.next, from: DevotionDate(year: 2025, month: 9, day: 11),
+                                                       using: homepage)
+        #expect(outcome == .networkError(.parse(stage)))
+        #expect(AdjacentDevotionSearch.message(for: outcome, direction: .next) == F11bPages.unreadable)
+        #expect(F11bPages.searchDates(await homepage.requested) == ["2025/09/12"])
+    }
+
+    // AC-114: SeenDevotionSearch.find throws instead of returning nil
+    @Test(arguments: [ParseStage.listTable, .listTitles])
+    func ac114_seenFindThrows(stage: ParseStage) async throws {
+        let homepage = F11Homepage(search: ["2025/09/10": .html(try F11bPages.broken(stage))],
+                                   defaultSearch: try F11bPages.emptyPage())
+        await Self.expectThrows(stage) {
+            try await SeenDevotionSearch.find(on: DevotionDate(year: 2025, month: 9, day: 10), using: homepage)
+        }
+        #expect(F11bPages.searchDates(await homepage.requested) == ["2025/09/10"])
+    }
+}
+
+@MainActor
+struct ListReadFailureModelTests {
+
+    private static func noVideo() throws -> F11YouTube {
+        F11YouTube(.data(try FixtureLoader.data("yt-search-20200714", ext: "json")))
+    }
+
+    /// Old 2025/09/11 잠언 23:24-35 #15155.
+    private static func oldEntry() throws -> DevotionEntry {
+        let entries = DevotionListParser.parseEntries(fromHTML: try FixtureLoader.html("cast-search-proverbs-23"))
+        let e = try #require(entries.first(where: { $0.date == DevotionDate(year: 2025, month: 9, day: 11) }))
+        try #require(e.articleNo == 15155)
+        return e
+    }
+
+    private static func content(_ state: DevotionScreenState) -> DevotionScreenContent? {
+        if case .showing(let c) = state { return c }
+        return nil
+    }
+
+    // AC-115: main row on a broken list page → read failure, one .main record, no further days
+    @Test(arguments: [ParseStage.listTable, .listTitles])
+    func ac115_mainRowReadFailure(stage: ParseStage) async throws {
+        let env = try F11Env()
+        defer { env.cleanup() }
+        let homepage = F11Homepage(search: ["2025/09/11": .html(try F11bPages.broken(stage))],
+                                   defaultSearch: try F11bPages.emptyPage())
+        let model = try env.mainModel(homepage: homepage, youtube: try Self.noVideo())
+        await model.load()
+
+        #expect(model.oldRow == .networkError(.parse(stage)))
+        #expect(model.oldRow.message == F11bPages.unreadable)
+        #expect(MainRowRules.arrows(for: model.oldRow) == NavArrows.none)
+        #expect(model.newRow == .noNextDevotion)
+        let records = env.failureLog.recent()
+        #expect(records.count == 1)
+        #expect(records.first?.surface == .main)
+        #expect(records.first?.cause == .parse(stage))
+        #expect(records.first?.identifier == "after=2025/09/10")
+        #expect(records.first?.logLine == F11bPages.logLine(stage, "after=2025/09/10"))
+        let oldDates = F11bPages.searchDates(await homepage.requested).filter { $0.hasPrefix("2025/") }
+        #expect(oldDates == ["2025/09/11"])
+    }
+
+    // AC-116: main row move onto a broken page → unreadable notice, row unchanged, one .move record
+    @Test(arguments: [ParseStage.listTable, .listTitles])
+    func ac116_mainMoveReadFailure(stage: ParseStage) async throws {
+        let env = try F11Env()
+        defer { env.cleanup() }
+        let homepage = F11Homepage(search: ["2025/09/11": .html(try FixtureLoader.html("cast-search-proverbs-23"))],
+                                   defaultSearch: try F11bPages.emptyPage())
+        let model = try env.mainModel(homepage: homepage, youtube: try Self.noVideo())
+        await model.load()
+        let row = model.oldRow
+        guard case .ready(let content) = row else {
+            Issue.record("old row must be ready, got \(row)")
+            return
+        }
+        try #require(content.entry.date == DevotionDate(year: 2025, month: 9, day: 11))
+        try #require(env.failureLog.recent().isEmpty)
+
+        await homepage.setSearch("2025/09/12", .html(try F11bPages.broken(stage)))
+        await model.move(.oldTestament, .next)
+
+        #expect(model.notice(for: .oldTestament) == F11bPages.unreadable)
+        #expect(model.oldRow == row)
+        let records = env.failureLog.recent()
+        #expect(records.count == 1)
+        #expect(records.first?.surface == .move)
+        #expect(records.first?.cause == .parse(stage))
+        #expect(records.first?.identifier == "from=2025/09/11 next")
+    }
+
+    // AC-116: devotion screen move onto a broken page → unreadable notice, screen unchanged, one .move record
+    @Test(arguments: [ParseStage.listTable, .listTitles])
+    func ac116_devotionMoveReadFailure(stage: ParseStage) async throws {
+        let env = try F11Env()
+        defer { env.cleanup() }
+        let homepage = F11Homepage(article: [15155: .html(try FixtureLoader.html("cast-body-15155"))],
+                                   defaultSearch: try F11bPages.emptyPage())
+        let entry = try Self.oldEntry()
+        let model = env.devotionModel(testament: .oldTestament, entry: entry,
+                                      homepage: homepage, youtube: try Self.noVideo())
+        await model.load()
+        let shown = model.state
+        try #require(Self.content(shown) != nil)
+
+        await homepage.setSearch("2025/09/12", .html(try F11bPages.broken(stage)))
+        await model.move(.next)
+
+        #expect(model.notice == F11bPages.unreadable)
+        #expect(model.state == shown)
+        #expect(model.entry == entry)
+        let records = env.failureLog.recent()
+        #expect(records.count == 1)
+        #expect(records.first?.surface == .move)
+        #expect(records.first?.cause == .parse(stage))
+        #expect(records.first?.identifier == "from=2025/09/11 next")
+    }
+
+    // AC-117: ‹ reveal on a .noNextDevotion row hits a broken page → unreadable notice, one record "on=2025/09/10"
+    @Test(arguments: [ParseStage.listTable, .listTitles])
+    func ac117_revealLastSeenReadFailure(stage: ParseStage) async throws {
+        let env = try F11Env()
+        defer { env.cleanup() }
+        let homepage = F11Homepage(defaultSearch: try F11bPages.emptyPage())
+        let model = try env.mainModel(homepage: homepage, youtube: try Self.noVideo())
+        await model.load()
+        #expect(model.oldRow == .noNextDevotion)
+        #expect(env.failureLog.recent().count == 0)
+        let before = await homepage.requested.count
+
+        await homepage.setSearch("2025/09/10", .html(try F11bPages.broken(stage)))
+        await model.navigate(.oldTestament, .previous)
+
+        #expect(model.oldRow == .noNextDevotion)
+        #expect(model.notice(for: .oldTestament) == F11bPages.unreadable)
+        let records = env.failureLog.recent()
+        #expect(records.count == 1)
+        #expect(records.first?.surface == .move)
+        #expect(records.first?.cause == .parse(stage))
+        #expect(records.first?.identifier == "on=2025/09/10")
+        let sent = Array(await homepage.requested.dropFirst(before))
+        #expect(F11bPages.searchDates(sent) == ["2025/09/10"])
+    }
+
+    // AC-118: 0-result pages stay "not found" everywhere, no record
+    @Test func ac118_emptyPagesStayNotFound() async throws {
+        let env = try F11Env()
+        defer { env.cleanup() }
+        let main = try env.mainModel(homepage: F11Homepage(defaultSearch: try F11bPages.emptyPage()),
+                                     youtube: try Self.noVideo())
+        await main.load()
+        #expect(main.oldRow == .noNextDevotion)
+        #expect(main.newRow == .noNextDevotion)
+        #expect(main.oldRow.message == "다음 묵상을 찾지 못했습니다")
+
+        let homepage = F11Homepage(article: [15155: .html(try FixtureLoader.html("cast-body-15155"))],
+                                   defaultSearch: try F11bPages.emptyPage())
+        let screen = env.devotionModel(testament: .oldTestament, entry: try Self.oldEntry(),
+                                       homepage: homepage, youtube: try Self.noVideo())
+        await screen.load()
+        await screen.move(.next)
+        #expect(screen.notice == "다음 묵상을 찾지 못했습니다")
+        await screen.move(.previous)
+        #expect(screen.notice == "이전 묵상을 찾지 못했습니다")
+
+        await main.navigate(.oldTestament, .previous)
+        #expect(main.notice(for: .oldTestament) == "이전 묵상을 찾지 못했습니다")
+
+        #expect(env.failureLog.recent() == [])
+    }
+
+    // AC-118: a partly parseable page is used as before (dated entries only), no record
+    @Test func ac118_partialPageStillLoads() async throws {
+        let env = try F11Env()
+        defer { env.cleanup() }
+        let homepage = F11Homepage(search: ["2025/09/11": .html(try F11bPages.partial())],
+                                   defaultSearch: try F11bPages.emptyPage())
+        let model = try env.mainModel(homepage: homepage, youtube: try Self.noVideo())
+        await model.load()
+
+        guard case .ready(let content) = model.oldRow else {
+            Issue.record("old row must be ready, got \(model.oldRow)")
+            return
+        }
+        #expect(content.entry.date == DevotionDate(year: 2025, month: 9, day: 11))
+        #expect(content.entry.articleNo == 15155)
+        #expect(env.failureLog.recent() == [])
+    }
+}

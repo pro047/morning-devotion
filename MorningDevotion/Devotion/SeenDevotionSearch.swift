@@ -7,7 +7,7 @@ import Foundation
 
 nonisolated enum SeenDevotionSearch {
     /// One date search for `date`; returns the first entry (list order) whose date == `date`, else nil.
-    /// Fetch errors are rethrown unchanged.
+    /// Fetch errors and list-page parse failures (ParseStage) are thrown.
     static func find(
         on date: DevotionDate,
         using fetcher: some DevotionHTMLFetching
@@ -16,7 +16,7 @@ nonisolated enum SeenDevotionSearch {
             throw DevotionLoadError.invalidURL
         }
         let html = try await fetcher.fetchHTML(from: url)
-        return entry(in: DevotionListParser.parseEntries(fromHTML: html), on: date)
+        return entry(in: try DevotionListParser.parsePage(fromHTML: html).get(), on: date)
     }
 
     /// First entry in `entries` whose date equals `date`.

@@ -17,6 +17,13 @@ nonisolated enum DevotionListParser {
 
     private static let noPattern = try! NSRegularExpression(pattern: #"(?<=[?&;])no=(\d+)"#)
 
+    // The id of a <table> tag, not a bare substring: the page's <style> also names #mainIndexTable.
+    // \s and the lookahead keep data-id= and mainIndexTable-old from matching.
+    private static let listTablePattern = try! NSRegularExpression(
+        pattern: #"<table\b[^>]*\sid\s*=\s*["']?mainIndexTable(?=["'\s/>])"#,
+        options: .caseInsensitive
+    )
+
     /// One element per subjectColor match, document order.
     static func extractLinks(fromHTML html: String) -> [DevotionListLink] {
         let ns = html as NSString
@@ -45,7 +52,23 @@ nonisolated enum DevotionListParser {
     }
 
     static func parseEntries(fromHTML html: String) -> [DevotionEntry] {
-        extractLinks(fromHTML: html).compactMap { link in
+        entries(from: extractLinks(fromHTML: html))
+    }
+
+    /// Like parseEntries, but tells an unreadable list/search page apart from one with no results.
+    static func parsePage(fromHTML html: String) -> Result<[DevotionEntry], ParseStage> {
+        let range = NSRange(location: 0, length: (html as NSString).length)
+        guard listTablePattern.firstMatch(in: html, range: range) != nil else {
+            return .failure(.listTable)
+        }
+        let links = extractLinks(fromHTML: html)
+        let parsed = entries(from: links)
+        if parsed.isEmpty && !links.isEmpty { return .failure(.listTitles) }
+        return .success(parsed)
+    }
+
+    private static func entries(from links: [DevotionListLink]) -> [DevotionEntry] {
+        links.compactMap { link in
             guard var entry = DevotionTitleParser.parse(link.title) else { return nil }
             entry.articleNo = link.articleNo
             return entry
