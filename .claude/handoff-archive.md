@@ -369,3 +369,29 @@
 - **변경**: PRD 2baddd5 → F-10 구현 1de4e12 → PRD 반영 2f8cac4 → PR #11 병합 0247dca · PRD d7ca84b → F-10b 구현 a5b88a2 → PRD 반영 6b962e6 → PR #12 병합 a70e66b · 핸드오프 지뢰 c7c1c5c · v0.3.0 a4f416a/15e9838 · 버전 줄 8559c10 · v0.3.1 c58bbd0/22afa58 · 재진입 로딩 e540c5b · 화살표 고정 15b2974 · v0.3.2 a26315a/7ad0872. 저장소 밖: `~/bin/morning-resign/`·LaunchAgents 2개, 메인 `Secrets.xcconfig` 에 RESIGN 키 2개. 원격 브랜치 `pipeline/f-10-resign-settings`·`pipeline/f-10b-resign-settings-fix` 삭제
 - **지뢰**: 지뢰 절 "이미 받은 프로파일이 유효하면…"(새), "실기기가 잠겨 있으면…"(11-30 반대 관측 덧붙임), "NavigationLink destination…"(c7c1c5c)
 - **실측**: F-10b 재현 = 앱 완전 종료 → 열기 → 바로 설정 → 무한 로딩, 맥 로그엔 `GET /status 200` (11:23:32) → 수정 빌드 같은 절차에서 표시 (`12:13:04 192.168.0.8 GET /status 200`). 홈→복귀로는 재현 안 됨(첫 가설 반증). 첫 권한 직후 1회(맥 로그 0건)는 같은 원인인지 미확인. 테스트 524 → 526 → 529 tests / 26 suites 통과. 재진입 로딩 원인 = 메인 `.task` 가 위 화면이 닫힐 때마다 다시 돌며 `load()`(두 줄 `.loading`) — `appear()` 로 첫 진입만 전체 로딩. 화살표 = `.id`·`.transition` 이 `navRow` 전체에 붙어 있었음 → 제목 `Text` 로 옮김. 묵상 화면 캡슐은 `.safeAreaInset` 이라 원래 고정(코드 확인, 변경 없음). 두 수정 모두 진성 실기기 확인. sap 엔진 버그 2건(자동 커밋 `git rm`, clean 기준 브랜치)은 hymn 세션 제보로 sap 저장소에서 수정·설치(beac3a5)
+
+<!-- 2026-12-11 이동 (/done) -->
+## 최신 스트림 — 2026-12-06: 맥 재서명 실패(Xcode 로그인 정보 삭제)와 실패 문구 원인별 분류 (resolved)
+
+세션 시작 커밋 `83bf13f` (git status clean, 이 세션 커밋 없음 — 실측 `git log`·`git status -sb`)
+
+- **요청**: 앱에서 갱신하려는데 "맥 상태 실패" → `resign.log` 확인 · 매번 로그인해야 하는지 · Xcode 로그인 방법 · 갱신 실패 원인을 앱에서 알 수 있게
+- **결정**: 확정 결정 표 2026-12-06 행 (`resign.sh` 실패 문구 원인별, 여럿이면 전부)
+- **변경**: 저장소 밖 `~/bin/morning-resign/resign.sh` 만 — `classify_build_failure` 추가, xcodebuild 실패 시 이번 실행 로그 구간으로 문구 결정. 저장소 코드 변경 없음
+- **지뢰**: 지뢰 절 "디스크 정리로 Xcode 로그인 정보가 지워지면…"(새)
+- **실측**: 실패 이력 = 12-05 09:03 `Unable to find a destination` · 12-06 09:06 같은 오류 + `missing Xcode-Username` · 12-06 13:58(앱 "갱신") `No Accounts`. 14:10 재실행도 `No Accounts` → 진성 Xcode Apple Accounts "Sign In…" → 14:12 `resign.sh` exit 0, 만료 2026-12-13T05:12:25Z. 수정 뒤 검증: `bash -n` exit 0, 실제 실패 로그 3구간 → 각각 "아이폰을 못 찾음" / "Xcode 로그인 필요 · 아이폰을 못 찾음" / "Xcode 로그인 필요", 패턴 없음 → "빌드 실패 (resign.log)", 합성 잠금 문구 → "아이폰 잠금 해제 필요", 앞 실행분 무시(오프셋) 확인, 정상 경로 `resign.sh` exit 0 (14:17, 만료 2026-12-13T05:16:50Z). `xcodebuild test` 는 안 돌림(앱 코드 변경 없음). 정정: `defaults read com.apple.dt.Xcode DVTDeveloperAccountManagerAppleIDLists` 가 비어 있는 것은 이 Xcode 에서 계정 유무의 근거가 못 됨(저장 위치 미확인)
+
+<!-- 2026-12-11 이동 (/done) -->
+3. **맥 자동 재서명·F-10 알림 실물 확인 — 2026-12-11 09:00 전후** (만료 12-13 14:16 KST 기준). `--if-due` 는 남은 일수를 내림 정수로 비교(`left -ge DUE_DAYS(3)` 이면 skip, 코드 확인 `resign.sh`)라 12-10 09:00 은 3일 남아 skip, **12-11 09:00 에 자동 재서명** 예상(추정, 산수). 확인할 것: ① `resign.log` 12-11 `start`·`ok` — 12-06 Xcode Sign In 이 유지되는지 첫 근거 ② 실패하면 `status.json` message 가 새 원인 문구로 나오고 앱 설정·알림에 그대로 보이는지(실제 실패 경로로는 미검증) ③ 앱 알림(만료 2일·1일 전 09:00 = 12-11·12-12)은 12-11 재서명이 성공하면 밀린다. 남은 F-10/F-10b [사실]: 맥 꺼짐·다른 Wi-Fi 에서 10초 안팎 연결 실패 안내, BGTask 시뮬레이션 실패 알림 1회(`_simulateLaunchForTaskWithIdentifier`), Release 빌드에 설정 코드 없음(문자열 0건만 실측·대조군 없음). 체크리스트는 sap 보관본(머신 상태 "브랜치" 줄)
+
+<!-- 2026-12-11 이동 (/done) -->
+- sap 엔진: 지금 설치본 **`beac3a5`** (2026-11-30 설치 — 자동 커밋 `git rm` 경로 수정 2fc3ad0·`sap clean` 기준 브랜치 beac3a5) — 실측 `readlink ~/.local/share/sap/current`. F-10·F-10b 주행·자동 커밋·`sap clean`(기록된 base `main`) 이 이 엔진으로 정상 동작 (실측 2026-11-30)
+
+<!-- 2026-12-11 이동 (/done) -->
+- 실기기 iPhone 14 Pro / iOS 27.2 (`00008120-000451DC3A98C01E`, 이름 "iPhone (7)"): **main 83bf13f 빌드**(앱 코드는 v0.3.2 = 7ad0872 와 같음 — 83bf13f 는 핸드오프 문서만) 설치, 무선, 2026-12-06 14:16 KST (`resign.sh` exit 0, `App installed`·`Launched application` 실측). 서명 만료 **2026-12-13T05:16:50Z (12-13 14:16 KST)** — `~/bin/morning-resign/status.json` `state: ok`. 다시 설치·서명:
+
+<!-- 2026-12-11 이동 (/done) -->
+- 브랜치 `main` = `7ad0872` (태그 `v0.3.2`, `release/v0.3.2` 병합 — 그 아래 a26315a 버전·노트, 15b2974 화살표 고정, e540c5b 재진입 로딩) + 이 핸드오프 커밋(push 안 함). 로컬 `release/v0.3.2` 삭제. 그 아래 `22afa58` = `v0.3.1`, `15e9838` = `v0.3.0`, `c7c1c5c` 핸드오프, `a70e66b` PR #12 F-10b 병합, `0247dca` PR #11 F-10 병합, `b52b097` PR #10. GitHub Release 페이지 v0.3.0·v0.3.1·v0.3.2 있음(v0.2.0·v0.1.0 은 페이지 여부 미확인). `git worktree list` 메인 1개, 원격 `pipeline/*` 0개(`fetch --prune` 뒤 — f-9 원격 브랜치도 없음) — 실측 2026-11-30. sap 보관본: `~/.local/state/sap/archive/morning-devotion-pipeline-f-10-resign-settings/…/clean-20261130T112736`, `…-f-10b-resign-settings-fix/…/clean-20261130T121539`. 마지막 검증: `xcodebuild test`(iPhone 17 / iOS 27.2) **529 tests / 26 suites** 통과, exit 0 (`release/v0.3.2` 버전 변경 후, 실측 2026-11-30)
+
+<!-- 2026-12-11 이동 (/done) -->
+1. **F-11·F-11b 실물 확인** (v0.4.0, 설치 빌드 30cddab — 진성 결과 미보고): ① 비행기 모드로 앱 열기 → 메인 줄 "인터넷 연결을 확인해 주세요" ② 설정 "최근 실패"에 `메인 · 요청 실패 · after=…` 가 남고 앱 완전 종료 뒤에도 남는가 ③ 맥 Console.app subsystem `com.pro047.morningdevotion` 으로 같은 줄이 `<private>` 없이 보이는가 ④ (F-11b D:178) 평소 사용(메인·이동·다시 보기) 뒤 "최근 실패"에 새 기록이 없는가(오탐 없음) ⑤ 긴 문구 "교회 홈페이지가 응답하지 않아요 (HTTP 500)" 잘림(선택). 결과가 오면 `docs/release-notes/v0.4.0.md` 실기기 줄과 GitHub Release 본문을 고친다. 추정 1건 함께: 글 로딩 중 나가면 `URLError.cancelled` 가 "요청 실패"로 기록되는가 (열자마자 뒤로 → 설정 확인). 체크리스트 원문은 sap 보관본(머신 상태 "브랜치" 줄)
