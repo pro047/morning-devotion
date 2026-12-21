@@ -18,6 +18,10 @@ final class MainScreenModel {
     private let calendar: Calendar
     private let now: () -> Date
     private let failureLog: any FailureRecording
+    private let offlineStore: OfflineDevotionStore?
+    private let prefetcher: (any DevotionPrefetching)?
+    /// appear() starts the prefetch only the first time in this model's life.
+    private var didStartPrefetch = false
 
     /// Progress each row was decided from; used by refreshOnReturn.
     private var oldBasis: DevotionDate?
@@ -37,7 +41,9 @@ final class MainScreenModel {
         apiKey: String?,
         calendar: Calendar,
         now: @escaping () -> Date,
-        failureLog: any FailureRecording = NoFailureRecording()
+        failureLog: any FailureRecording = NoFailureRecording(),
+        offlineStore: OfflineDevotionStore? = nil,
+        prefetcher: (any DevotionPrefetching)? = nil
     ) {
         self.store = store
         self.fetcher = fetcher
@@ -46,6 +52,8 @@ final class MainScreenModel {
         self.calendar = calendar
         self.now = now
         self.failureLog = failureLog
+        self.offlineStore = offlineStore
+        self.prefetcher = prefetcher
     }
 
     func row(for testament: Testament) -> MainRowState {
@@ -89,9 +97,26 @@ final class MainScreenModel {
     /// (devotion, settings) pops. Full load only while a row has never finished loading;
     /// otherwise keep rows and refetch only what changed (same rules as returning from background).
     func appear() async {
+        if !didStartPrefetch {
+            didStartPrefetch = true
+            startPrefetch()
+        }
         if case .loading = oldRow { return await load() }
         if case .loading = newRow { return await load() }
         await refreshOnReturn()
+    }
+
+    /// Back in the foreground: restart the prefetch (a running one ignores it), then refresh the rows.
+    func becameActive() async {
+        startPrefetch()
+        await refreshOnReturn()
+    }
+
+    /// Fire and forget: the main screen never waits for the prefetch.
+    private func startPrefetch() {
+        guard let prefetcher else { return }
+        let progress = store
+        Task { await prefetcher.prefetch(progressStore: progress) }
     }
 
     func retry(_ testament: Testament) async {
@@ -220,7 +245,8 @@ final class MainScreenModel {
             fetcher: fetcher,
             searcher: searcher,
             apiKey: apiKey,
-            failureLog: failureLog
+            failureLog: failureLog,
+            offlineStore: offlineStore
         )
     }
 

@@ -243,6 +243,8 @@ struct DevotionScreenView: View {
         if case .video(let id) = slot {
             YouTubePlayerView(videoID: id)
                 .aspectRatio(16.0 / 9.0, contentMode: .fit)
+        } else if case .loading = slot {
+            ProgressView()
         } else if let message = slot.message {
             Text(message).foregroundStyle(.secondary)
         }

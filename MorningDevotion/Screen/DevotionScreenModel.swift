@@ -26,6 +26,10 @@ final class DevotionScreenModel {
     private let searcher: any YouTubeSearchFetching
     private let apiKey: String?
     private let failureLog: any FailureRecording
+    private let offlineStore: OfflineDevotionStore?
+
+    /// Bumped by every load() and every entry change; a late video result applies only to the latest one.
+    @ObservationIgnored private var loadGeneration = 0
 
     init(
         testament: Testament,
@@ -34,7 +38,8 @@ final class DevotionScreenModel {
         fetcher: any DevotionHTMLFetching,
         searcher: any YouTubeSearchFetching,
         apiKey: String?,
-        failureLog: any FailureRecording = NoFailureRecording()
+        failureLog: any FailureRecording = NoFailureRecording(),
+        offlineStore: OfflineDevotionStore? = nil
     ) {
         self.testament = testament
         self.entry = entry
@@ -43,35 +48,49 @@ final class DevotionScreenModel {
         self.searcher = searcher
         self.apiKey = apiKey
         self.failureLog = failureLog
+        self.offlineStore = offlineStore
     }
 
+    /// Shows the article as soon as it is parsed (video .loading); the video slot fills in later.
     func load() async {
+        loadGeneration += 1
+        let generation = loadGeneration
+        let target = entry
         state = .loading
-        state = await buildState(for: entry)
+        let result = await fetchArticle(for: target)
+        guard generation == loadGeneration else { return }
+        switch result {
+        case .failure(let cause):
+            state = articleFailure(cause, for: target)
+        case .success(let article):
+            state = .showing(DevotionScreenContent(testament: testament, entry: target, article: article, video: .loading))
+            await resolveVideo(for: target, generation: generation)
+        }
     }
 
-    /// Fetches the article and video slot for `entry` without touching `state`.
-    private func buildState(for entry: DevotionEntry) async -> DevotionScreenState {
-        guard let no = entry.articleNo else {
-            return articleFailure(.missingArticleNumber, for: entry)
-        }
-        guard let url = DevotionArticleURL.url(articleNo: no) else {
-            return articleFailure(.invalidURL, for: entry)
-        }
+    /// Fetches and parses the article for `entry` without touching `state` or the failure log.
+    private func fetchArticle(for entry: DevotionEntry) async -> Result<DevotionArticle, FailureCause> {
+        guard let no = entry.articleNo else { return .failure(.missingArticleNumber) }
+        guard let url = DevotionArticleURL.url(articleNo: no) else { return .failure(.invalidURL) }
         let html: String
         do {
             html = try await fetcher.fetchHTML(from: url)
         } catch {
-            return articleFailure(.from(error), for: entry)
+            return .failure(.from(error))
         }
-        let article: DevotionArticle
         switch DevotionArticleParser.parseResult(html: html) {
-        case .success(let parsed): article = parsed
-        case .failure(let stage): return articleFailure(.parse(stage), for: entry)
+        case .success(let parsed): return .success(parsed)
+        case .failure(let stage): return .failure(.parse(stage))
         }
+    }
 
-        let slot = await videoSlot(for: entry)
-        return .showing(DevotionScreenContent(testament: testament, entry: entry, article: article, video: slot))
+    /// Replaces the shown content's video slot, unless a newer load/move has taken over meanwhile.
+    private func resolveVideo(for target: DevotionEntry, generation: Int) async {
+        let slot = await videoSlot(for: target)
+        guard generation == loadGeneration, case .showing(let content) = state else { return }
+        state = .showing(DevotionScreenContent(
+            testament: content.testament, entry: content.entry, article: content.article, video: slot
+        ))
     }
 
     private func articleFailure(_ cause: FailureCause, for entry: DevotionEntry) -> DevotionScreenState {
@@ -161,6 +180,7 @@ final class DevotionScreenModel {
     func markSeen() {
         guard !isRead, !isFinished, !isMoving, case .showing = state else { return }
         store.markSeen(testament, date: entry.date)
+        offlineStore?.prune(testament, lastSeen: entry.date)
         isFinished = true
     }
 
@@ -176,15 +196,23 @@ final class DevotionScreenModel {
         let outcome = await AdjacentDevotionSearch.move(direction, from: entry.date, using: fetcher)
         switch outcome {
         case .moved(let next):
-            // Keep isMoving true and the current state until the new content is built.
-            let built = await buildState(for: next)
+            // Keep isMoving true and the current state until the new article is parsed.
+            let result = await fetchArticle(for: next)
             entry = next
             bibleSheet = .closed
-            state = built
-            isMoving = false
-            var succeeded = false
-            if case .showing = built { succeeded = true }
-            recordFeedback(direction, succeeded: succeeded)
+            loadGeneration += 1
+            let generation = loadGeneration
+            switch result {
+            case .failure(let cause):
+                state = articleFailure(cause, for: next)
+                isMoving = false
+                recordFeedback(direction, succeeded: false)
+            case .success(let article):
+                state = .showing(DevotionScreenContent(testament: testament, entry: next, article: article, video: .loading))
+                isMoving = false
+                recordFeedback(direction, succeeded: true)
+                await resolveVideo(for: next, generation: generation)
+            }
         case .notFound, .networkError:
             if case .networkError(let cause) = outcome {
                 failureLog.record(.move, cause, identifier: FailureIdentifier.move(from: entry.date, direction))

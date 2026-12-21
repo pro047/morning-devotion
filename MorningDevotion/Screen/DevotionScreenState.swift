@@ -9,10 +9,12 @@ nonisolated enum VideoSlot: Equatable, Sendable {
     case video(id: String)
     case notFound
     case networkError(FailureCause)
+    /// The article is on screen and the video search is still running.
+    case loading
 
     var message: String? {
         switch self {
-        case .video: return nil
+        case .video, .loading: return nil
         case .notFound: return "영상을 찾지 못했습니다"
         case .networkError(let cause): return FailureMessage.text(cause.kind, on: .video)
         }
