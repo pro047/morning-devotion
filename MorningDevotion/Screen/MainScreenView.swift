@@ -39,7 +39,7 @@ struct MainScreenView: View {
         .task { await model.appear() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                Task { await model.refreshOnReturn() }
+                Task { await model.becameActive() }
             }
         }
         .onChange(of: screen == nil) { _, closed in
