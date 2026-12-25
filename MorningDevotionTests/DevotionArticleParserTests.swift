@@ -55,6 +55,31 @@ struct DevotionArticleParserTests {
         #expect(!a.sermon.contains("본  문"))
     }
 
+    // MARK: - Labels without <span> (cast-body-15234)
+
+    // 본문 / 찬송가 as plain text at the top of the body must still parse
+    @Test func plainLabels15234() throws {
+        let a = try Self.article("cast-body-15234")
+        #expect(a.passageText == "전도서 4:7-12")
+        #expect(a.hymn == "357장 ‘주 믿는 사람 일어나’")
+        #expect(a.sermon.hasPrefix("전도서 4장은 삶의 의미를 찾아가는 과정을"))
+        #expect(!a.sermon.contains("<"))
+    }
+
+    // A plain "본문" inside the sermon is not a label
+    @Test(arguments: ["오늘 본문 전도서 4:7-12 말씀은<br />가", "설교<br />본문 전도서 4:7-12<br />가", "본문 말씀은 헛된 수고를 말합니다<br />가"])
+    func plainPassageWordInSermonIsNil(body: String) {
+        #expect(DevotionArticleParser.parse(html: "<div style='margin:60px;'>\(body)</div>") == nil)
+    }
+
+    // A plain "찬송가" line further down belongs to the sermon
+    @Test func plainHymnLineInSermonIsKept() throws {
+        let html = "<div style='margin:60px;'>본문 잠언 1:1-7<br />가<br />찬송가 1장을 부릅시다<br />나</div>"
+        let a = try #require(DevotionArticleParser.parse(html: html))
+        #expect(a.hymn == nil)
+        #expect(a.sermon == "가\n찬송가 1장을 부릅시다\n나")
+    }
+
     // MARK: - AC-8 line structure
 
     // AC-8: <br> becomes "\n", blank lines kept, source newlines removed
