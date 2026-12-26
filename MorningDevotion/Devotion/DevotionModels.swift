@@ -75,6 +75,11 @@ nonisolated struct DevotionArticle: Equatable, Sendable {
     let passageText: String
     let hymn: String?
     let sermon: String
+    /// No 본문 label was found: `sermon` is the whole body and `passageText` is empty.
+    var isMissingPassageLabel = false
+
+    /// The body has no letters at all (e.g. only a video).
+    var hasNoText: Bool { isMissingPassageLabel && sermon.isEmpty }
 }
 
 nonisolated struct ReadingProgress: Equatable, Sendable {

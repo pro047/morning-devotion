@@ -915,7 +915,7 @@ struct DevotionScreenModelTests {
         #expect(model.showsFinishButton == true)
         #expect(Self.content(model.state)?.entry.articleNo == 15160)
         #expect(await Self.since(homepage, before)
-            == ["search=2025/09/13", "search=2025/09/14", "search=2025/09/15", "no=15160"])
+            == allStyles(["search=2025/09/13", "search=2025/09/14"]) + ["search=2025/09/15", "no=15160"])
         #expect(env.rawSnapshot() == [nil, nil, nil, nil])
     }
 
@@ -1037,10 +1037,10 @@ struct DevotionScreenModelTests {
         #expect(model.entry == entry)
         #expect(model.state == shown)
         let nextRequests = await Self.since(homepage, before)
-        #expect(nextRequests == [
+        #expect(nextRequests == allStyles([
             "search=2025/09/12", "search=2025/09/13", "search=2025/09/14", "search=2025/09/15",
             "search=2025/09/16", "search=2025/09/17", "search=2025/09/18",
-        ])
+        ]))
         #expect(nextRequests.filter { $0.hasPrefix("no=") }.isEmpty)
         #expect(model.isMoving == false)
 
@@ -1049,10 +1049,10 @@ struct DevotionScreenModelTests {
         #expect(model.notice == "이전 묵상을 찾지 못했습니다")
         #expect(model.entry == entry)
         #expect(model.state == shown)
-        #expect(await Self.since(homepage, before) == [
+        #expect(await Self.since(homepage, before) == allStyles([
             "search=2025/09/10", "search=2025/09/09", "search=2025/09/08", "search=2025/09/07",
             "search=2025/09/06", "search=2025/09/05", "search=2025/09/04",
-        ])
+        ]))
         #expect(model.isMoving == false)
 
         await homepage.setSearch("2025/09/12", .failure(URLError(.notConnectedToInternet)))

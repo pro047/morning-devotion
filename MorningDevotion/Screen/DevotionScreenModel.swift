@@ -63,6 +63,7 @@ final class DevotionScreenModel {
         case .failure(let cause):
             state = articleFailure(cause, for: target)
         case .success(let article):
+            recordMissingLabel(article, for: target)
             state = .showing(DevotionScreenContent(testament: testament, entry: target, article: article, video: .loading))
             await resolveVideo(for: target, generation: generation)
         }
@@ -96,6 +97,12 @@ final class DevotionScreenModel {
     private func articleFailure(_ cause: FailureCause, for entry: DevotionEntry) -> DevotionScreenState {
         failureLog.record(.article, cause, identifier: FailureIdentifier.article(entry))
         return .networkError(cause)
+    }
+
+    /// The article is shown anyway; the record tells which posts use an unknown layout.
+    private func recordMissingLabel(_ article: DevotionArticle, for entry: DevotionEntry) {
+        guard article.isMissingPassageLabel else { return }
+        failureLog.record(.article, .parse(.articlePassageLabel), identifier: FailureIdentifier.article(entry))
     }
 
     func retry() async {
@@ -208,6 +215,7 @@ final class DevotionScreenModel {
                 isMoving = false
                 recordFeedback(direction, succeeded: false)
             case .success(let article):
+                recordMissingLabel(article, for: next)
                 state = .showing(DevotionScreenContent(testament: testament, entry: next, article: article, video: .loading))
                 isMoving = false
                 recordFeedback(direction, succeeded: true)

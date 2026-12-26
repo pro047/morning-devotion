@@ -46,6 +46,8 @@ nonisolated struct DevotionScreenContent: Equatable, Sendable {
     var headerDate: String { entry.displayDate }
     var headerPassage: String { entry.passageText }
     var headerTitle: String { entry.displayTitle }
+
+    var bodyText: String { article.hasNoText ? "이 묵상에는 글이 없어요" : article.sermon }
 }
 
 /// What the middle of the bottom capsule shows (F-7 FR-1). Exactly one at a time.

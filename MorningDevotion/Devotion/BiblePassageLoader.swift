@@ -7,7 +7,18 @@ import Foundation
 
 nonisolated struct BibleVerse: Equatable, Sendable {
     let number: Int
+    /// Same as `number` unless the site groups verses ("4-5").
+    let endNumber: Int
     let text: String
+
+    init(number: Int, endNumber: Int? = nil, text: String) {
+        self.number = number
+        self.endNumber = endNumber ?? number
+        self.text = text
+    }
+
+    /// "4", or "4-5" for a group.
+    var label: String { endNumber == number ? "\(number)" : "\(number)-\(endNumber)" }
 }
 
 nonisolated struct BibleChapterSection: Equatable, Sendable {
@@ -36,11 +47,12 @@ nonisolated enum BiblePassageSlicer {
             guard let page = chapters[c], !page.isEmpty else { return nil }
             // Two independent conditions: a middle chapter is whole (1…max).
             let lo = c == passage.chapter ? passage.startVerse : 1
-            let hi = c == passage.endChapter ? passage.endVerse : (page.map(\.number).max() ?? 0)
-            let picked = page.filter { $0.number >= lo && $0.number <= hi }
+            let hi = c == passage.endChapter ? passage.endVerse : (page.map(\.endNumber).max() ?? 0)
+            // A group that overlaps the range is kept whole.
+            let picked = page.filter { $0.endNumber >= lo && $0.number <= hi }
             guard let first = picked.first, let last = picked.last else { return nil }
-            if c == passage.chapter && first.number != passage.startVerse { return nil }
-            if c == passage.endChapter && last.number != passage.endVerse { return nil }
+            if c == passage.chapter && first.number > passage.startVerse { return nil }
+            if c == passage.endChapter && last.endNumber < passage.endVerse { return nil }
             sections.append(BibleChapterSection(chapter: c, verses: picked))
         }
         return sections

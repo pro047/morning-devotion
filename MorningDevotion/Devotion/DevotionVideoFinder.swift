@@ -117,12 +117,7 @@ nonisolated enum DevotionVideoFinder {
         let day = ns.substring(with: m.range(at: 3))
         let weekday = m.range(at: 4).location == NSNotFound ? "" : ns.substring(with: m.range(at: 4))
 
-        var passage = rest
-        if let bar = passage.firstIndex(of: "|") {
-            passage = String(passage[..<bar])
-        }
-        passage = passage.trimmingCharacters(in: .whitespacesAndNewlines)
-
+        let passage = DevotionTitleParser.bracketPassage(rest)
         return DevotionTitleParser.parse("\(year)/\(month)/\(day)\(weekday) \(passage)")
     }
 

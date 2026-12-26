@@ -6,17 +6,13 @@
 import Foundation
 
 nonisolated enum SeenDevotionSearch {
-    /// One date search for `date`; returns the first entry (list order) whose date == `date`, else nil.
+    /// Searches `date` in every title style; returns the first entry (list order) whose date == `date`, else nil.
     /// Fetch errors and list-page parse failures (ParseStage) are thrown.
     static func find(
         on date: DevotionDate,
         using fetcher: some DevotionHTMLFetching
     ) async throws -> DevotionEntry? {
-        guard let url = DevotionSearchURL.url(date: date) else {
-            throw DevotionLoadError.invalidURL
-        }
-        let html = try await fetcher.fetchHTML(from: url)
-        return entry(in: try DevotionListParser.parsePage(fromHTML: html).get(), on: date)
+        try await DevotionDaySearch.first(on: date, using: fetcher) { entry(in: $0, on: date) }
     }
 
     /// First entry in `entries` whose date equals `date`.

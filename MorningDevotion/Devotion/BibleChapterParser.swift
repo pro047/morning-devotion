@@ -16,11 +16,14 @@ nonisolated enum BibleChapterParser {
         let pieces = src.components(separatedBy: #"<span class="number">"#).dropFirst()
         var verses: [BibleVerse] = []
         for piece in pieces {
-            guard let head = piece.range(of: #"^\d+(?:&nbsp;|\s)*</span>"#, options: .regularExpression) else {
+            guard let head = piece.range(of: #"^\d+(?:-\d+)?(?:&nbsp;|\s)*</span>"#, options: .regularExpression) else {
                 continue
             }
-            let digits = piece[head].prefix { $0.isASCII && $0.isNumber }
-            guard let number = Int(digits) else { continue }
+            // "4-5" is one block of text for verses 4 to 5.
+            let numbers = piece[head].prefix { $0 == "-" || ($0.isASCII && $0.isNumber) }
+                .split(separator: "-").map { Int($0) }
+            guard let first = numbers.first, let number = first,
+                  let last = numbers.last, let endNumber = last, endNumber >= number else { continue }
 
             var body = String(piece[head.upperBound...])
             let cut = [body.range(of: "<br", options: .caseInsensitive)?.lowerBound,
@@ -31,7 +34,7 @@ nonisolated enum BibleChapterParser {
 
             let text = clean(body)
             if !text.isEmpty {
-                verses.append(BibleVerse(number: number, text: text))
+                verses.append(BibleVerse(number: number, endNumber: endNumber, text: text))
             }
         }
         return verses

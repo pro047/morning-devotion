@@ -11,9 +11,14 @@ nonisolated enum DevotionTitleParser {
     private static let authorPattern = try! NSRegularExpression(pattern: #"^(.*)/\s*작성\s*:\s*(.*)$"#)
     private static let passagePattern = try! NSRegularExpression(pattern: #"^(.+?)\s+(\d+):(\d+)-(?:(\d+):)?(\d+)$"#)
 
+    // "[ 고난주간 새벽기도회 | 2026.3.30(월) ] …"
+    private static let bracketPattern = try! NSRegularExpression(
+        pattern: #"^\[[^\]]*\|\s*(\d{4})\.(\d{1,2})\.(\d{1,2})\s*(\([^)]*\))?\s*\](.*)$"#)
+    private static let gluedPassagePattern = try! NSRegularExpression(pattern: #"^([가-힣]+)(?=\d+:\d)"#)
+
     /// Returns nil only when the leading date can't be read.
     static func parse(_ title: String) -> DevotionEntry? {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = slashForm(title.trimmingCharacters(in: .whitespacesAndNewlines))
         let ns = trimmed as NSString
 
         guard let dm = datePattern.firstMatch(in: trimmed, range: NSRange(location: 0, length: ns.length)),
@@ -40,12 +45,15 @@ nonisolated enum DevotionTitleParser {
             rest = restNS2.substring(with: am.range(at: 1))
         }
 
-        let passageText = rest
+        let cleaned = rest
             .replacingOccurrences(of: "“", with: "")
             .replacingOccurrences(of: "”", with: "")
             .replacingOccurrences(of: "\"", with: "")
             .replacingOccurrences(of: "~", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        // "창세기37:1-11" → "창세기 37:1-11"
+        let passageText = gluedPassagePattern.stringByReplacingMatches(
+            in: cleaned, range: NSRange(location: 0, length: (cleaned as NSString).length), withTemplate: "$1 ")
 
         return DevotionEntry(
             date: DevotionDate(year: year, month: month, day: day),
@@ -54,6 +62,26 @@ nonisolated enum DevotionTitleParser {
             passage: parsePassage(passageText),
             author: author
         )
+    }
+
+    /// Text after a "[ … | date ]" head, without the sermon title and the leader:
+    /// `빌립보서 1:1-11 "시작하신 이가..." | 인도 정한조` → `빌립보서 1:1-11`.
+    static func bracketPassage(_ rest: String) -> String {
+        let beforeBar = rest.prefix { $0 != "|" }.trimmingCharacters(in: .whitespacesAndNewlines)
+        let beforeQuote = beforeBar.prefix { !"\"“”‘'".contains($0) }.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A leading quote wraps the passage itself; `parse` drops it.
+        return beforeQuote.isEmpty ? beforeBar : beforeQuote
+    }
+
+    /// Rewrites a bracket title to the usual `2026/3/30(월) 창세기 37:1-11`; other titles are returned as is.
+    private static func slashForm(_ title: String) -> String {
+        let ns = title as NSString
+        guard let m = bracketPattern.firstMatch(in: title, range: NSRange(location: 0, length: ns.length)) else {
+            return title
+        }
+        let date = (1...3).map { ns.substring(with: m.range(at: $0)) }.joined(separator: "/")
+        let weekday = m.range(at: 4).location == NSNotFound ? "" : ns.substring(with: m.range(at: 4))
+        return "\(date)\(weekday) \(bracketPassage(ns.substring(with: m.range(at: 5))))"
     }
 
     private static func parsePassage(_ text: String) -> Passage? {

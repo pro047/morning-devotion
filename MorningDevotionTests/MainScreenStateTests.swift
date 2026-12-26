@@ -244,7 +244,7 @@ struct MainScreenStateTests {
     // AC-49: new testament row carries its testament
     @Test func ac49_loaderNewTestamentRow() async throws {
         let homepage = FakeRowHomepage(
-            search: ["2020/07/12": .html(try FixtureLoader.html("cast-search-john-5"))],
+            search: ["2020/07/13": .html(try FixtureLoader.html("cast-search-john-5"))],
             defaultSearch: try Self.emptyPage())
 
         let row = await MainRowLoader.load(.newTestament, lastSeen: Self.date(2020, 7, 11), using: homepage)
@@ -268,16 +268,16 @@ struct MainScreenStateTests {
         #expect(Self.searchValues(await failing.requested) == ["2025/09/11"])
     }
 
-    // AC-49 / AC-22 (loader): seven empty days → noNextDevotion, seven requests
+    // AC-49 / AC-22 (loader): seven empty days → noNextDevotion, only those days searched
     @Test func ac22_loaderNoNextDevotion() async throws {
         let homepage = FakeRowHomepage(search: [:], defaultSearch: try Self.emptyPage())
 
         let row = await MainRowLoader.load(.oldTestament, lastSeen: Self.date(2025, 9, 10), using: homepage)
 
         #expect(row == .noNextDevotion)
-        #expect(Self.searchValues(await homepage.requested) == [
+        #expect(Self.searchValues(await homepage.requested) == allStyles([
             "2025/09/11", "2025/09/12", "2025/09/13", "2025/09/14", "2025/09/15", "2025/09/16", "2025/09/17",
-        ])
+        ]))
     }
 
     // MARK: - AC-70 arrows per row (US-1, US-5, FR-10)
