@@ -42,6 +42,7 @@
 | F-10 | 서명 만료 관리 (개발 빌드 전용) | 설정 화면에서 서명 만료 D-day 를 보고, 버튼으로 맥에 재서명을 요청하고, 자동 갱신 실패를 알림으로 받는다 | 1차 | 완료 | [f-10-resign-settings.md](f-10-resign-settings.md) |
 | F-10b | 서명 설정 화면 수정 | 앱 시작 직후 맥 상태 무한 로딩 수정, "갱신" 버튼 옆 스피너로 진행 표시 | 1차 | PRD 작성됨 | [f-10b-resign-settings-fix.md](f-10b-resign-settings-fix.md) |
 | F-12 | 오프라인 묵상 캐시 | 네트워크가 될 때 구약·신약 다음 묵상 7개씩 미리 받아 두고, 네트워크 없이도 글·성경 본문을 읽는다 | 1차 | PRD 작성됨 | [f-12-offline-cache.md](f-12-offline-cache.md) |
+| F-13 | 빠짐없이 이어 읽기 | 날짜 표기가 다른 글과 고난주간 글도 차례로 만나고, 라벨이 없는 글과 묶음 절도 빠짐없이 본다 | 1차 | PRD 작성됨 | [f-13-read-every-post.md](f-13-read-every-post.md) |
 
 상태 값: 미작성 → PRD 작성됨 → 구현 중 → 완료. 기능 PRD를 쓰면 문서 칸에 상대 링크를 넣는다.
 
