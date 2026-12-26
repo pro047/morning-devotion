@@ -9,11 +9,12 @@ import Foundation
 
 /// What a stored page is. File names are derived from it (see `fileName`).
 nonisolated enum OfflineCacheKey: Hashable, Sendable {
-    case search(DevotionDate)
+    /// Each title style is its own page: a stored 0-result page of one must not answer for another.
+    case search(DevotionDate, DevotionDateStyle = .padded)
     case article(Int)
     case bible(code: String, chapter: Int)
 
-    /// search= (DevotionDate(storageString:)) / no= (Int) / book= + chap= ; anything else → nil.
+    /// search= (DevotionSearchQuery(term:)) / no= (Int) / book= + chap= ; anything else → nil.
     init?(url: URL) {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? {
@@ -25,8 +26,8 @@ nonisolated enum OfflineCacheKey: Hashable, Sendable {
             return
         }
         if let search = value("search") {
-            guard let date = DevotionDate(storageString: search) else { return nil }
-            self = .search(date)
+            guard let query = DevotionSearchQuery(term: search) else { return nil }
+            self = .search(query.date, query.style)
             return
         }
         if let book = value("book"), let chap = value("chap") {
@@ -45,10 +46,15 @@ nonisolated enum OfflineCacheKey: Hashable, Sendable {
             .map(String.init)
         switch parts.first ?? "" {
         case "search":
-            guard parts.count == 4,
-                  let date = DevotionDate(storageString: "\(parts[1])/\(parts[2])/\(parts[3])")
+            guard parts.count == 4 || parts.count == 5,
+                  let date = DevotionDate(storageString: parts[1...3].joined(separator: "/"))
             else { return nil }
-            self = .search(date)
+            if parts.count == 4 {
+                self = .search(date)
+            } else {
+                guard let style = DevotionDateStyle(rawValue: parts[4]), style != .padded else { return nil }
+                self = .search(date, style)
+            }
         case "article":
             guard parts.count == 2, let number = Int(parts[1]) else { return nil }
             self = .article(number)
@@ -60,10 +66,12 @@ nonisolated enum OfflineCacheKey: Hashable, Sendable {
         }
     }
 
-    /// "search-2025-09-12.html", "article-15155.html", "bible-pro-23.html".
+    /// "search-2025-09-12.html", "search-2025-12-09-bare.html", "article-15155.html", "bible-pro-23.html".
     var fileName: String {
         switch self {
-        case .search(let date): return "search-\(date.storageString.replacingOccurrences(of: "/", with: "-")).html"
+        case .search(let date, let style):
+            let suffix = style == .padded ? "" : "-\(style.rawValue)"
+            return "search-\(date.storageString.replacingOccurrences(of: "/", with: "-"))\(suffix).html"
         case .article(let number): return "article-\(number).html"
         case .bible(let code, let chapter): return "bible-\(code)-\(chapter).html"
         }
@@ -93,13 +101,13 @@ nonisolated enum OfflineCacheKey: Hashable, Sendable {
 nonisolated struct OfflineRecord: Codable, Equatable, Sendable {
     let date: String            // DevotionDate.storageString
     let articleNo: Int?
-    let searchDates: [String]   // storageString, ascending
+    let searchDates: [String]   // DevotionSearchQuery.term, in search order (before F-13: padded dates only)
     let chapters: [String]      // "pro-23"; [] when the book has no code
 
     var keys: Set<OfflineCacheKey> {
         var result = Set<OfflineCacheKey>()
         for text in searchDates {
-            if let day = DevotionDate(storageString: text) { result.insert(.search(day)) }
+            if let query = DevotionSearchQuery(term: text) { result.insert(.search(query.date, query.style)) }
         }
         if let articleNo { result.insert(.article(articleNo)) }
         for name in chapters {

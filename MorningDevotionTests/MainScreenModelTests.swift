@@ -253,7 +253,8 @@ struct MainScreenModelTests {
         #expect(model.row(for: .newTestament) == model.newRow)
 
         let requested = await homepage.requested
-        #expect(Self.describeSorted(requested) == ["search=2020/07/12", "search=2020/07/13", "search=2025/09/11"])
+        #expect(Self.describeSorted(requested)
+            == (allStyles(["search=2020/07/12"]) + ["search=2020/07/13", "search=2025/09/11"]).sorted())
         #expect(await youtube.requested.count == 0)
         #expect(env.rawSnapshot() == [nil, nil, nil, nil])
     }
@@ -483,11 +484,11 @@ struct MainScreenModelTests {
 
         #expect(model.oldRow == .noNextDevotion)
         #expect(model.oldRow.message == "다음 묵상을 찾지 못했습니다")
-        let oldSearches = Self.describeSorted(await homepage.requested).filter { $0.hasPrefix("search=2025/") }
-        #expect(oldSearches == [
+        let oldSearches = Self.describeSorted(await homepage.requested).filter { $0.hasPrefix("search=2025") }
+        #expect(oldSearches == allStyles([
             "search=2025/09/11", "search=2025/09/12", "search=2025/09/13", "search=2025/09/14",
             "search=2025/09/15", "search=2025/09/16", "search=2025/09/17",
-        ])
+        ]).sorted())
         let new = try #require(Self.content(model.newRow))
         #expect(new.title == Self.newTitle0713)
         #expect(env.rawSnapshot() == [nil, nil, nil, nil])
@@ -647,10 +648,10 @@ struct MainScreenModelTests {
         let after = await Self.since(homepage, before)
         #expect(after.first == "no=15157")
         #expect(after.first(where: { $0.hasPrefix("search=2025/") }) == "search=2025/09/13")
-        #expect(after.filter { $0.hasPrefix("search=2025/") } == [
+        #expect(after.filter { $0.hasPrefix("search=2025") } == allStyles([
             "search=2025/09/13", "search=2025/09/14", "search=2025/09/15", "search=2025/09/16",
             "search=2025/09/17", "search=2025/09/18", "search=2025/09/19",
-        ])
+        ]))
         #expect(model.oldRow == .noNextDevotion)
 
         // With page0915 available, retrying the row lands on 09/15 unread.
@@ -754,7 +755,8 @@ struct MainScreenModelTests {
         #expect(old.title == Self.oldTitle0912)
         #expect(old.entry.articleNo == 15157)
         #expect(old.isRead == true)
-        #expect(await Self.since(homepage, before) == ["search=2025/09/14", "search=2025/09/13", "search=2025/09/12"])
+        #expect(await Self.since(homepage, before)
+            == allStyles(["search=2025/09/14", "search=2025/09/13"]) + ["search=2025/09/12"])
         #expect(model.newRow == newBefore)
         #expect(env.rawSnapshot() == snapshot)
         #expect(model.isMoving(.oldTestament) == false)
@@ -798,7 +800,8 @@ struct MainScreenModelTests {
         #expect(old.entry.date == Self.date(2025, 9, 15))
         #expect(old.entry.articleNo == 15160)
         #expect(old.isRead == false)
-        #expect(await Self.since(homepage, before) == ["search=2025/09/13", "search=2025/09/14", "search=2025/09/15"])
+        #expect(await Self.since(homepage, before)
+            == allStyles(["search=2025/09/13", "search=2025/09/14"]) + ["search=2025/09/15"])
         let screen = try #require(model.makeScreenModel(for: .oldTestament))
         #expect(screen.isRead == false)
         #expect(screen.showsFinishButton == true)
@@ -823,10 +826,10 @@ struct MainScreenModelTests {
         #expect(model.oldRow == row0911)
         #expect(model.notice(for: .oldTestament) == "다음 묵상을 찾지 못했습니다")
         #expect(model.notice(for: .newTestament) == nil)
-        #expect(await Self.since(homepage, before) == [
+        #expect(await Self.since(homepage, before) == allStyles([
             "search=2025/09/12", "search=2025/09/13", "search=2025/09/14", "search=2025/09/15",
             "search=2025/09/16", "search=2025/09/17", "search=2025/09/18",
-        ])
+        ]))
         #expect(model.isMoving(.oldTestament) == false)
 
         // 이전: 09/10 … 09/04 all empty
@@ -834,10 +837,10 @@ struct MainScreenModelTests {
         await model.move(.oldTestament, .previous)
         #expect(model.oldRow == row0911)
         #expect(model.notice(for: .oldTestament) == "이전 묵상을 찾지 못했습니다")
-        #expect(await Self.since(homepage, before) == [
+        #expect(await Self.since(homepage, before) == allStyles([
             "search=2025/09/10", "search=2025/09/09", "search=2025/09/08", "search=2025/09/07",
             "search=2025/09/06", "search=2025/09/05", "search=2025/09/04",
-        ])
+        ]))
         #expect(model.isMoving(.oldTestament) == false)
 
         // network error on 09/12
@@ -1075,7 +1078,8 @@ struct MainScreenModelTests {
         #expect(old.title == Self.oldTitle0912)
         #expect(old.entry.articleNo == 15157)
         #expect(old.isRead == true)
-        #expect(await Self.since(homepage, before) == ["search=2025/09/14", "search=2025/09/13", "search=2025/09/12"])
+        #expect(await Self.since(homepage, before)
+            == allStyles(["search=2025/09/14", "search=2025/09/13"]) + ["search=2025/09/12"])
         #expect(model.newRow == newBefore)
         #expect(env.rawSnapshot() == snapshot)
         #expect(model.isMoving(.oldTestament) == false)
@@ -1088,7 +1092,8 @@ struct MainScreenModelTests {
         #expect(old.entry.date == Self.date(2025, 9, 15))
         #expect(old.entry.articleNo == 15160)
         #expect(old.isRead == false)
-        #expect(await Self.since(homepage, before) == ["search=2025/09/13", "search=2025/09/14", "search=2025/09/15"])
+        #expect(await Self.since(homepage, before)
+            == allStyles(["search=2025/09/13", "search=2025/09/14"]) + ["search=2025/09/15"])
         #expect(model.newRow == newBefore)
         #expect(env.rawSnapshot() == snapshot)
     }
@@ -1108,10 +1113,10 @@ struct MainScreenModelTests {
 
         #expect(model.oldRow == row0911)
         #expect(model.notice(for: .oldTestament) == "이전 묵상을 찾지 못했습니다")
-        #expect(await Self.since(homepage, before) == [
+        #expect(await Self.since(homepage, before) == allStyles([
             "search=2025/09/10", "search=2025/09/09", "search=2025/09/08", "search=2025/09/07",
             "search=2025/09/06", "search=2025/09/05", "search=2025/09/04",
-        ])
+        ]))
         #expect(model.notice(for: .newTestament) == nil)
         #expect(env.rawSnapshot() == [nil, nil, nil, nil])
     }
@@ -1195,20 +1200,20 @@ struct MainScreenModelTests {
 
         var before = await homepage.requested.count
         await model.navigate(.oldTestament, .previous)
-        #expect(await Self.since(homepage, before) == [
+        #expect(await Self.since(homepage, before) == allStyles([
             "search=2025/09/10", "search=2025/09/09", "search=2025/09/08", "search=2025/09/07",
             "search=2025/09/06", "search=2025/09/05", "search=2025/09/04",
-        ])
+        ]))
         #expect(model.oldRow == revealed)
         #expect(model.notice(for: .oldTestament) == "이전 묵상을 찾지 못했습니다")
         #expect(model.isMoving(.oldTestament) == false)
 
         before = await homepage.requested.count
         await model.navigate(.oldTestament, .next)
-        #expect(await Self.since(homepage, before) == [
+        #expect(await Self.since(homepage, before) == allStyles([
             "search=2025/09/12", "search=2025/09/13", "search=2025/09/14", "search=2025/09/15",
             "search=2025/09/16", "search=2025/09/17", "search=2025/09/18",
-        ])
+        ]))
         #expect(model.oldRow == revealed)
         #expect(model.notice(for: .oldTestament) == "다음 묵상을 찾지 못했습니다")
         #expect(model.isMoving(.oldTestament) == false)
@@ -1230,7 +1235,7 @@ struct MainScreenModelTests {
         await model.navigate(.oldTestament, .previous)
         #expect(model.oldRow == .noNextDevotion)
         #expect(model.notice(for: .oldTestament) == "이전 묵상을 찾지 못했습니다")
-        #expect(await Self.since(homepage, before) == ["search=2025/09/11"])
+        #expect(await Self.since(homepage, before) == allStyles(["search=2025/09/11"]))
         #expect(model.isMoving(.oldTestament) == false)
         #expect(model.notice(for: .newTestament) == nil)
         #expect(model.newRow == newBefore)

@@ -77,7 +77,7 @@ struct DevotionScreenView: View {
                                 Text("\(section.chapter)장").font(.headline)
                             }
                             ForEach(section.verses, id: \.number) { verse in
-                                Text("\(verse.number) \(verse.text)")
+                                Text("\(verse.label) \(verse.text)")
                             }
                         }
                     }
@@ -207,7 +207,7 @@ struct DevotionScreenView: View {
                     .foregroundStyle(Theme.ink.opacity(0.8))
             }
             Divider()
-            Text(c.article.sermon)
+            Text(c.bodyText)
                 .font(Theme.sermonFont)
                 .lineSpacing(Theme.sermonLineSpacing)
                 .foregroundStyle(Theme.ink)

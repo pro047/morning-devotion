@@ -135,7 +135,7 @@ struct AdjacentDevotionSearchTests {
         #expect(requested.first?.absoluteString == DevotionSearchURL.string(date: Self.date(2025, 9, 11)))
     }
 
-    // AC-42: empty day (07/12), hit on 07/11 → 07/11 #11477, two requests in descending order
+    // AC-42: empty day (07/12), hit on 07/11 → 07/11 #11477, days in descending order
     @Test func ac42_findPreviousSecondDayHit() async throws {
         let homepage = FakeAdjacentHomepage(
             search: [
@@ -148,7 +148,7 @@ struct AdjacentDevotionSearchTests {
         let e = try #require(entry)
         #expect(e.date == Self.date(2020, 7, 11))
         #expect(e.articleNo == 11477)
-        #expect(Self.searchValues(await homepage.requested) == ["2020/07/12", "2020/07/11"])
+        #expect(Self.searchValues(await homepage.requested) == allStyles(["2020/07/12"]) + ["2020/07/11"])
     }
 
     // AC-42 boundary: a page whose entries are all >= date counts as empty → next day back is requested
@@ -165,7 +165,7 @@ struct AdjacentDevotionSearchTests {
         let e = try #require(entry)
         #expect(e.date == Self.date(2025, 9, 11))
         #expect(e.articleNo == 15155)
-        #expect(Self.searchValues(await homepage.requested) == ["2025/09/11", "2025/09/10"])
+        #expect(Self.searchValues(await homepage.requested) == allStyles(["2025/09/11"]) + ["2025/09/10"])
     }
 
     // MARK: - AC-43 window
@@ -176,18 +176,18 @@ struct AdjacentDevotionSearchTests {
         let entry = try await AdjacentDevotionSearch.findPrevious(before: Self.date(2025, 9, 12), using: homepage)
 
         #expect(entry == nil)
-        #expect(Self.searchValues(await homepage.requested) == [
+        #expect(Self.searchValues(await homepage.requested) == allStyles([
             "2025/09/11", "2025/09/10", "2025/09/09", "2025/09/08", "2025/09/07", "2025/09/06", "2025/09/05",
-        ])
+        ]))
     }
 
     // AC-43 boundary: window crosses a month start (10/02 → 10/01, 09/30 …)
     @Test func ac43_windowCrossesMonthStart() async throws {
         let homepage = FakeAdjacentHomepage(search: [:], defaultSearch: try Self.emptyPage())
         _ = try await AdjacentDevotionSearch.findPrevious(before: Self.date(2025, 10, 2), using: homepage)
-        #expect(Self.searchValues(await homepage.requested) == [
+        #expect(Self.searchValues(await homepage.requested) == allStyles([
             "2025/10/01", "2025/09/30", "2025/09/29", "2025/09/28", "2025/09/27", "2025/09/26", "2025/09/25",
-        ])
+        ]))
     }
 
     // AC-43 boundary: window crosses a year start (2021/01/01 → 2020/12/31 …)
@@ -195,9 +195,9 @@ struct AdjacentDevotionSearchTests {
         let homepage = FakeAdjacentHomepage(search: [:], defaultSearch: try Self.emptyPage())
         _ = try await AdjacentDevotionSearch.findPrevious(before: Self.date(2021, 1, 1), using: homepage)
         let values = Self.searchValues(await homepage.requested)
-        #expect(values.count == 7)
+        #expect(values == allStyles((25...31).reversed().map { "2020/12/\($0)" }))
         #expect(values.first == "2020/12/31")
-        #expect(values.last == "2020/12/25")
+        #expect(values.last == "2020.12.25(")
     }
 
     // AC-43 boundary: leap day — before 2020/03/01 → first request 2020/02/29
@@ -205,7 +205,7 @@ struct AdjacentDevotionSearchTests {
         let homepage = FakeAdjacentHomepage(search: [:], defaultSearch: try Self.emptyPage())
         _ = try await AdjacentDevotionSearch.findPrevious(before: Self.date(2020, 3, 1), using: homepage)
         let values = Self.searchValues(await homepage.requested)
-        #expect(values.prefix(2) == ["2020/02/29", "2020/02/28"])
+        #expect(values.prefix(6) == allStyles(["2020/02/29", "2020/02/28"])[...])
     }
 
     // MARK: - AC-44 errors
@@ -221,7 +221,7 @@ struct AdjacentDevotionSearchTests {
         } catch let error as URLError {
             #expect(error.code == .timedOut)
         }
-        #expect(Self.searchValues(await homepage.requested) == ["2025/09/11", "2025/09/10"])
+        #expect(Self.searchValues(await homepage.requested) == allStyles(["2025/09/11"]) + ["2025/09/10"])
     }
 
     // AC-44 boundary: error on day 1 → one request only
@@ -276,13 +276,14 @@ struct AdjacentDevotionSearchTests {
         #expect(Self.searchValues(await homepage.requested) == ["2025/09/11"])
     }
 
-    // AC-45: all empty → .notFound in both directions, 7 requests each
+    // AC-45: all empty → .notFound in both directions, 7 days of 3 or 4 title styles each
     @Test(arguments: [MoveDirection.previous, .next])
     func ac45_moveNotFound(direction: MoveDirection) async throws {
         let homepage = FakeAdjacentHomepage(search: [:], defaultSearch: try Self.emptyPage())
         let outcome = await AdjacentDevotionSearch.move(direction, from: Self.date(2025, 9, 11), using: homepage)
         #expect(outcome == .notFound)
-        #expect(await homepage.requested.count == 7)
+        // 09/12 … 09/18: 3 styles a day. 09/10 (3) and 09/09 … 09/04 (4 a day).
+        #expect(await homepage.requested.count == (direction == .next ? 21 : 27))
     }
 
     // AC-45: fetch error → .networkError in both directions (never throws)
@@ -319,15 +320,15 @@ struct AdjacentDevotionSearchTests {
         _ = await AdjacentDevotionSearch.move(.previous, from: Self.date(2025, 9, 11), using: homepage)
 
         let values = Self.searchValues(await homepage.requested)
-        #expect(values.count == 14)
+        #expect(values.count == 21 + 27)
         let low = Self.date(2025, 9, 4)
         let high = Self.date(2025, 9, 18)
         for value in values {
-            let d = try #require(DevotionDate(storageString: value))
+            let d = try #require(DevotionSearchQuery(term: value)?.date)
             #expect(d >= low && d <= high, "out of window: \(value)")
         }
-        #expect(values.filter { $0.hasPrefix("2020/") }.isEmpty)
-        #expect(!values.contains("2025/09/11"))
+        #expect(values.filter { $0.hasPrefix("2020") }.isEmpty)
+        #expect(Set(values).isDisjoint(with: allStyles(["2025/09/11"])))
     }
 
     // AC-46: new testament 07/13 — no 2025 requests in either direction
@@ -337,8 +338,9 @@ struct AdjacentDevotionSearchTests {
         _ = await AdjacentDevotionSearch.move(.previous, from: Self.date(2020, 7, 13), using: homepage)
 
         let values = Self.searchValues(await homepage.requested)
-        #expect(values.count == 14)
-        #expect(values.filter { $0.hasPrefix("2025/") }.isEmpty)
-        #expect(values.allSatisfy { $0.hasPrefix("2020/07/") })
+        // 07/14 … 07/20 and 07/12 … 07/10: 3 styles a day. 07/09 … 07/06: 4.
+        #expect(values.count == 21 + 25)
+        #expect(values.filter { $0.hasPrefix("2025") }.isEmpty)
+        #expect(values.allSatisfy { DevotionSearchQuery(term: $0)?.date.year == 2020 && DevotionSearchQuery(term: $0)?.date.month == 7 })
     }
 }

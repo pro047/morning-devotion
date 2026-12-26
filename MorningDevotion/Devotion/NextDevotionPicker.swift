@@ -10,10 +10,14 @@ nonisolated enum NextDevotionPicker {
         calendar.component(.hour, from: now) < 12 ? .oldTestament : .newTestament
     }
 
-    /// Earliest entry with date > lastSeen. Ties keep the first in `entries` order.
-    static func nextEntry(in entries: [DevotionEntry], after lastSeen: DevotionDate) -> DevotionEntry? {
+    /// Earliest entry with lastSeen < date (<= `last` when given). Ties keep the first in `entries` order.
+    /// A day search passes its own day as `last`: a later entry on the page may hide unsearched days in between.
+    static func nextEntry(
+        in entries: [DevotionEntry], after lastSeen: DevotionDate, through last: DevotionDate? = nil
+    ) -> DevotionEntry? {
         var best: DevotionEntry?
         for entry in entries where entry.date > lastSeen {
+            if let last, entry.date > last { continue }
             if let current = best, current.date <= entry.date { continue }
             best = entry
         }

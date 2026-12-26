@@ -237,7 +237,7 @@ struct OfflinePrefetcherTests {
 
         await env.prefetcher(network).prefetch(progressStore: env.progress)
 
-        let emptyDays = (14...20).map { "search=2025/09/\($0)" }
+        let emptyDays = allStyles((14...20).map { "search=2025/09/\($0)" })
         #expect(env.dates(.oldTestament) == old[0..<3].map(\.date.storageString))
         Self.assertComplete(env, old[0..<3], .oldTestament)
         let requested = await network.requested
@@ -245,7 +245,9 @@ struct OfflinePrefetcherTests {
         #expect(requested.contains("search=2025/09/21") == false)
         #expect(requested.contains("no=\(old[3].articleNo)") == false)
         for day in 14...20 {
-            #expect(env.store.storedKeys().contains(.search(OfflineFixture.date(2025, 9, day))) == false)
+            for query in DevotionSearchQuery.all(for: OfflineFixture.date(2025, 9, day)) {
+                #expect(env.store.storedKeys().contains(.search(query.date, query.style)) == false)
+            }
         }
         Self.assertComplete(env, new[...], .newTestament)
 

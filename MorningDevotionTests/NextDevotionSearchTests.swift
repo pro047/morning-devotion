@@ -159,7 +159,7 @@ struct NextDevotionSearchTests {
         #expect(requested.first?.absoluteString == DevotionSearchURL.string(date: Self.date(2025, 9, 11)))
     }
 
-    // AC-16 ②: empty first day, hit on the second → 07/13 entry, two requests in order
+    // AC-16 ②: empty first day, hit on the second → 07/13 entry, days in order
     @Test func ac16_secondDayHit() async throws {
         let homepage = FakeSearchHomepage(
             search: [
@@ -173,18 +173,18 @@ struct NextDevotionSearchTests {
         #expect(e.date == Self.date(2020, 7, 13))
         #expect(e.articleNo == 11480)
         #expect(e.passageText == "요한복음 5:30-47")
-        #expect(Self.searchValues(await homepage.requested) == ["2020/07/12", "2020/07/13"])
+        #expect(Self.searchValues(await homepage.requested) == allStyles(["2020/07/12"]) + ["2020/07/13"])
     }
 
-    // AC-16 ③: seven empty days → nil, exactly seven requests (09/11 … 09/17)
+    // AC-16 ③: seven empty days → nil, only 09/11 … 09/17 in every title style
     @Test func ac16_sevenEmptyDaysIsNil() async throws {
         let homepage = FakeSearchHomepage(search: [:], defaultSearch: try Self.emptyPage())
         let entry = try await NextDevotionSearch.findNext(after: Self.date(2025, 9, 10), using: homepage)
 
         #expect(entry == nil)
-        #expect(Self.searchValues(await homepage.requested) == [
+        #expect(Self.searchValues(await homepage.requested) == allStyles([
             "2025/09/11", "2025/09/12", "2025/09/13", "2025/09/14", "2025/09/15", "2025/09/16", "2025/09/17",
-        ])
+        ]))
     }
 
     // AC-16 ④: error on day 2 is rethrown unchanged and stops the loop (no day-3 request)
@@ -198,7 +198,7 @@ struct NextDevotionSearchTests {
         } catch let error as URLError {
             #expect(error.code == .timedOut)
         }
-        #expect(Self.searchValues(await homepage.requested) == ["2025/09/11", "2025/09/12"])
+        #expect(Self.searchValues(await homepage.requested) == allStyles(["2025/09/11"]) + ["2025/09/12"])
     }
 
     // AC-16 ④ boundary: error on day 1 → one request only
@@ -221,18 +221,18 @@ struct NextDevotionSearchTests {
 
         #expect(entry == nil)
         let values = Self.searchValues(await homepage.requested)
-        #expect(values.count == 7)
-        #expect(values.prefix(2) == ["2025/09/12", "2025/09/13"])
-        #expect(values.last == "2025/09/18")
+        #expect(values == allStyles((12...18).map { "2025/09/\($0)" }))
+        #expect(values.first == "2025/09/12")
+        #expect(values.last == "2025.9.18(")
     }
 
     // AC-16 boundary: search window crosses a month end (09/30 → 10/01 …)
     @Test func ac16_windowCrossesMonthEnd() async throws {
         let homepage = FakeSearchHomepage(search: [:], defaultSearch: try Self.emptyPage())
         _ = try await NextDevotionSearch.findNext(after: Self.date(2025, 9, 29), using: homepage)
-        #expect(Self.searchValues(await homepage.requested) == [
+        #expect(Self.searchValues(await homepage.requested) == allStyles([
             "2025/09/30", "2025/10/01", "2025/10/02", "2025/10/03", "2025/10/04", "2025/10/05", "2025/10/06",
-        ])
+        ]))
     }
 
     // AC-16 boundary: picker inside the loop picks the earliest date > lastSeen from a multi-entry page

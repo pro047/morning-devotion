@@ -4,6 +4,7 @@
 //
 
 import Foundation
+@testable import MorningDevotion
 
 private final class BundleToken {}
 
@@ -56,5 +57,15 @@ enum FixtureLoader {
     /// name without extension, e.g. "cast-search-john-5". UTF-8. Throws if not found.
     static func html(_ name: String) throws -> String {
         try text(name, ext: "html")
+    }
+}
+
+/// Searches made for days without a post: every title style of each day, in order (F-13 FR-1).
+/// Day texts are "2025/09/11" or "search=2025/09/11"; the prefix is kept.
+func allStyles(_ days: [String]) -> [String] {
+    days.flatMap { text -> [String] in
+        let prefix = text.hasPrefix("search=") ? "search=" : ""
+        guard let day = DevotionDate(storageString: String(text.dropFirst(prefix.count))) else { return [text] }
+        return DevotionSearchQuery.all(for: day).map { prefix + $0.term }
     }
 }

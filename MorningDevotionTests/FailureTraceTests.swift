@@ -393,8 +393,10 @@ struct FailureTraceLoaderTests {
         }
         #expect(DevotionArticleParser.parse(html: original) == article)
 
-        #expect(DevotionArticleParser.parseResult(html: noLabel) == .failure(.articlePassageLabel))
-        #expect(DevotionArticleParser.parse(html: noLabel) == nil)
+        // F-13 US-3: without the label the whole body is the text
+        let whole = try #require(DevotionArticleParser.parse(html: noLabel))
+        #expect(whole.isMissingPassageLabel && !article.isMissingPassageLabel)
+        #expect(whole.sermon.hasSuffix(article.sermon))
 
         #expect(DevotionArticleParser.parseResult(html: "<html></html>") == .failure(.articleBodyDiv))
         #expect(DevotionArticleParser.parse(html: "<html></html>") == nil)
@@ -721,7 +723,7 @@ struct FailureTraceModelTests {
 
     // MARK: AC-6 the 2026-12-11 case
 
-    // AC-6: label-less 11518 → .parse(.articlePassageLabel), "이 묵상 글을 읽지 못했어요", no capsule
+    // AC-6: label-less 11518 → recorded as .parse(.articlePassageLabel); since F-13 US-3 the post opens anyway
     @Test func ac6_case20261211() async throws {
         let env = try F11Env()
         defer { env.cleanup() }
@@ -738,9 +740,13 @@ struct FailureTraceModelTests {
                                       homepage: homepage, youtube: try Self.noVideo())
         await model.load()
 
-        #expect(model.state == .networkError(.parse(.articlePassageLabel)))
-        #expect(model.state.message == "이 묵상 글을 읽지 못했어요")
-        #expect(model.showsCapsule == false)
+        guard case .showing(let content) = model.state else {
+            Issue.record("expected .showing, got \(model.state)")
+            return
+        }
+        #expect(content.bodyText.contains("나사로의 죽음으로 인해 실의와 슬픔에 빠져 있던 마리아에게"))
+        #expect(model.state.message == nil)
+        #expect(model.showsCapsule == true)
         let records = env.failureLog.recent()
         #expect(records.count == 1)
         let record = try #require(records.first)
@@ -1292,7 +1298,7 @@ struct ListReadFailureCauseTests {
         #expect(F11bPages.searchDates(await homepage.requested) == ["2025/09/11"])
     }
 
-    // AC-114 boundary: broken page on day 2 → two requests, then stop
+    // AC-114 boundary: broken page on day 2 → stops at its first search
     @Test(arguments: [ParseStage.listTable, .listTitles])
     func ac114_findNextStopsOnSecondDay(stage: ParseStage) async throws {
         let homepage = F11Homepage(search: ["2025/09/12": .html(try F11bPages.broken(stage))],
@@ -1300,7 +1306,7 @@ struct ListReadFailureCauseTests {
         await Self.expectThrows(stage) {
             try await NextDevotionSearch.findNext(after: DevotionDate(year: 2025, month: 9, day: 10), using: homepage)
         }
-        #expect(F11bPages.searchDates(await homepage.requested) == ["2025/09/11", "2025/09/12"])
+        #expect(F11bPages.searchDates(await homepage.requested) == allStyles(["2025/09/11"]) + ["2025/09/12"])
     }
 
     // AC-114: AdjacentDevotionSearch.findPrevious stops on the broken day

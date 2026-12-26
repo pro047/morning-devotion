@@ -53,7 +53,7 @@ final class OfflinePrefetcher: DevotionPrefetching {
     }
 
     private enum Found {
-        case entry(DevotionEntry, searchDates: [DevotionDate], fetched: [(OfflineCacheKey, String)])
+        case entry(DevotionEntry, searches: [DevotionSearchQuery], fetched: [(OfflineCacheKey, String)])
         case stop
     }
 
@@ -62,13 +62,13 @@ final class OfflinePrefetcher: DevotionPrefetching {
         store.prune(testament, lastSeen: after)
 
         for _ in 0..<Self.windowSize {
-            guard case .entry(let entry, let searchDates, let fetched) = await findNext(after: after) else { break }
+            guard case .entry(let entry, let searches, let fetched) = await findNext(after: after) else { break }
 
             // The record goes in before its pages so that save() accepts them.
             let record = OfflineRecord(
                 date: entry.date.storageString,
                 articleNo: entry.articleNo,
-                searchDates: searchDates.map(\.storageString),
+                searchDates: searches.map(\.term),
                 chapters: Self.chapterNames(for: entry)
             )
             store.upsert(record, for: testament)
@@ -87,27 +87,30 @@ final class OfflinePrefetcher: DevotionPrefetching {
     /// Pages fetched from the network are returned, not saved: they need their record first,
     /// and a run of empty days must leave nothing behind.
     private func findNext(after: DevotionDate) async -> Found {
-        var searched: [DevotionDate] = []
+        var searched: [DevotionSearchQuery] = []
         var fetched: [(OfflineCacheKey, String)] = []
         for offset in 1...NextDevotionSearch.maxDays {
-            let date = after.addingDays(offset)
-            guard let url = DevotionSearchURL.url(date: date) else { return .stop }
-            let key = OfflineCacheKey.search(date)
-            let html: String
-            switch await obtain(key, url: url) {
-            case .stop:
-                return .stop
-            case .failed(let cause):
-                failureLog.record(.main, cause, identifier: FailureIdentifier.main(after: after))
-                return .stop
-            case .ready(let page, let wasFetched):
-                html = page
-                if wasFetched { fetched.append((key, page)) }
-            }
-            searched.append(date)
-            if case .success(let entries) = DevotionListParser.parsePage(fromHTML: html),
-               let next = NextDevotionPicker.nextEntry(in: entries, after: after) {
-                return .entry(next, searchDates: searched, fetched: fetched)
+            let day = after.addingDays(offset)
+            // Same order and stop rule as DevotionDaySearch.first.
+            for query in DevotionSearchQuery.all(for: day) {
+                guard let url = DevotionSearchURL.url(query) else { return .stop }
+                let key = OfflineCacheKey.search(query.date, query.style)
+                let html: String
+                switch await obtain(key, url: url) {
+                case .stop:
+                    return .stop
+                case .failed(let cause):
+                    failureLog.record(.main, cause, identifier: FailureIdentifier.main(after: after))
+                    return .stop
+                case .ready(let page, let wasFetched):
+                    html = page
+                    if wasFetched { fetched.append((key, page)) }
+                }
+                searched.append(query)
+                if case .success(let entries) = DevotionListParser.parsePage(fromHTML: html),
+                   let next = NextDevotionPicker.nextEntry(in: entries, after: after, through: day) {
+                    return .entry(next, searches: searched, fetched: fetched)
+                }
             }
         }
         return .stop

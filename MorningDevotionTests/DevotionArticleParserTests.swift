@@ -66,10 +66,13 @@ struct DevotionArticleParserTests {
         #expect(!a.sermon.contains("<"))
     }
 
-    // A plain "본문" inside the sermon is not a label
+    // A plain "본문" inside the sermon is not a label: the whole body is the text (F-13 US-3)
     @Test(arguments: ["오늘 본문 전도서 4:7-12 말씀은<br />가", "설교<br />본문 전도서 4:7-12<br />가", "본문 말씀은 헛된 수고를 말합니다<br />가"])
-    func plainPassageWordInSermonIsNil(body: String) {
-        #expect(DevotionArticleParser.parse(html: "<div style='margin:60px;'>\(body)</div>") == nil)
+    func plainPassageWordInSermonIsNotLabel(body: String) throws {
+        let a = try #require(DevotionArticleParser.parse(html: "<div style='margin:60px;'>\(body)</div>"))
+        #expect(a.isMissingPassageLabel)
+        #expect(a.passageText == "")
+        #expect(a.sermon == body.replacingOccurrences(of: "<br />", with: "\n"))
     }
 
     // A plain "찬송가" line further down belongs to the sermon
@@ -177,10 +180,13 @@ struct DevotionArticleParserTests {
         #expect(DevotionArticleParser.parse(html: html) == nil)
     }
 
-    // AC-12: body div without 본문 label → nil
-    @Test func ac12_noPassageLabelIsNil() {
+    // F-13 US-3: body div without 본문 label → whole body as text, hymn line included
+    @Test func ac12_noPassageLabelShowsWholeBody() throws {
         let html = "<div style='margin:60px;'><span>찬송가</span> 1장<br />설교만<br />가</div>"
-        #expect(DevotionArticleParser.parse(html: html) == nil)
+        let a = try #require(DevotionArticleParser.parse(html: html))
+        #expect(a.isMissingPassageLabel)
+        #expect(a.hymn == nil)
+        #expect(a.sermon == "찬송가 1장\n설교만\n가")
     }
 
     // AC-12: no 찬송가 label → hymn nil, sermon starts after the passage line's <br>

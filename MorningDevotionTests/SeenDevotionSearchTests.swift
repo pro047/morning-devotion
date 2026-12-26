@@ -98,14 +98,14 @@ struct SeenDevotionSearchTests {
 
     // MARK: - AC-2 not found / errors / pure part
 
-    // AC-2: 0-entry page → nil, still exactly one request
+    // AC-2: 0-entry pages → nil, only that day in every title style
     @Test func ac2_emptyPageIsNil() async throws {
         let homepage = FakeSeenHomepage(search: [:], defaultSearch: try Self.emptyPage())
 
         let found = try await SeenDevotionSearch.find(on: Self.date(2025, 9, 11), using: homepage)
 
         #expect(found == nil)
-        #expect(await homepage.requested.count == 1)
+        #expect(Self.searchValues(await homepage.requested) == allStyles(["2025/09/11"]))
     }
 
     // AC-2 boundary: page has entries but none on that date (proverbs-23 has no 2025/09/12) → nil

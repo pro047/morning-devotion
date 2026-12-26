@@ -18,11 +18,16 @@ nonisolated enum DevotionArticleParser {
         pattern: #"<span[^>]*>\s*본\s*문\s*</span>|\A(?:\s|<br\s*/?>)*본\s*문(?=[\s:][^<]*?\d+\s*[:장])"#)
     private static let hymnLabel = try! NSRegularExpression(
         pattern: #"<span[^>]*>\s*찬송가\s*</span>|\A(?:\s|<br\s*/?>)*찬송가(?=[\s:]*\d)"#)
+    // "찬송" is an ordinary word too, so it counts only on the line right after the passage, with a number.
+    private static let shortHymnLabel = try! NSRegularExpression(
+        pattern: #"\A(?:\s|&nbsp;|<br\s*/?>|</span>)*(?:<span[^>]*>\s*찬송\s*</span>|찬송)(?:\s|&nbsp;|:)*(?=\d)"#)
+    private static let hiddenBlockPattern = try! NSRegularExpression(
+        pattern: #"<(style|script)\b[^>]*>.*?</\1\s*>"#, options: [.caseInsensitive, .dotMatchesLineSeparators])
     private static let brPattern = try! NSRegularExpression(
         pattern: #"<br\s*/?>"#, options: [.caseInsensitive])
     private static let tagPattern = try! NSRegularExpression(pattern: #"<[^>]*>"#)
 
-    /// nil when the margin:60px body div or the 본문 label is missing.
+    /// nil when the margin:60px body div is missing.
     static func parse(html: String) -> DevotionArticle? {
         try? parseResult(html: html).get()
     }
@@ -33,14 +38,18 @@ nonisolated enum DevotionArticleParser {
         let ns = inner as NSString
         let full = NSRange(location: 0, length: ns.length)
 
-        guard let pm = passageLabel.firstMatch(in: inner, range: full) else { return .failure(.articlePassageLabel) }
+        guard let pm = passageLabel.firstMatch(in: inner, range: full) else {
+            return .success(DevotionArticle(titleEntry: titleEntry(html), passageText: "", hymn: nil,
+                                            sermon: convertSermon(inner), isMissingPassageLabel: true))
+        }
         let passageEnd = lineEnd(ns, from: NSMaxRange(pm.range))
         let passageText = clean(ns.substring(with: NSRange(location: NSMaxRange(pm.range), length: passageEnd - NSMaxRange(pm.range))))
 
         var hymn: String?
         var lineAfter = passageEnd
         let hymnSearch = NSRange(location: passageEnd, length: ns.length - passageEnd)
-        if let hm = hymnLabel.firstMatch(in: inner, range: hymnSearch) {
+        if let hm = hymnLabel.firstMatch(in: inner, range: hymnSearch)
+            ?? shortHymnLabel.firstMatch(in: inner, range: hymnSearch) {
             let hymnEnd = lineEnd(ns, from: NSMaxRange(hm.range))
             hymn = clean(ns.substring(with: NSRange(location: NSMaxRange(hm.range), length: hymnEnd - NSMaxRange(hm.range))))
             lineAfter = hymnEnd
@@ -91,7 +100,8 @@ nonisolated enum DevotionArticleParser {
     }
 
     private static func convertSermon(_ raw: String) -> String {
-        var s = raw.replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: "")
+        var s = replace(hiddenBlockPattern, in: raw, with: "")
+        s = s.replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: "")
         s = replace(brPattern, in: s, with: "\n")
         s = replace(tagPattern, in: s, with: "")
         s = DevotionListParser.decodeEntities(s)

@@ -20,31 +20,32 @@ nonisolated enum AdjacentDevotionSearch {
     /// Same window as NextDevotionSearch.maxDays.
     static let maxDays = NextDevotionSearch.maxDays
 
-    /// Latest entry with date < `date`. Ties keep the first in `entries` order.
-    static func previousEntry(in entries: [DevotionEntry], before date: DevotionDate) -> DevotionEntry? {
+    /// Latest entry with date < `date` (>= `first` when given). Ties keep the first in `entries` order.
+    /// Mirror of NextDevotionPicker.nextEntry(in:after:through:).
+    static func previousEntry(
+        in entries: [DevotionEntry], before date: DevotionDate, from first: DevotionDate? = nil
+    ) -> DevotionEntry? {
         var best: DevotionEntry?
         for entry in entries where entry.date < date {
+            if let first, entry.date < first { continue }
             if let current = best, entry.date <= current.date { continue }
             best = entry
         }
         return best
     }
 
-    /// Searches date-1 ... date-maxDays by date; the first day with an entry older than `date` wins.
+    /// Searches date-1 ... date-maxDays by date; the first day with an entry in that day ... date-1 wins.
     /// Fetch errors and list-page parse failures (ParseStage) are thrown and stop the loop.
     static func findPrevious(
         before date: DevotionDate,
         using fetcher: some DevotionHTMLFetching
     ) async throws -> DevotionEntry? {
         for offset in 1...maxDays {
-            guard let url = DevotionSearchURL.url(date: date.addingDays(-offset)) else {
-                throw DevotionLoadError.invalidURL
+            let day = date.addingDays(-offset)
+            let previous = try await DevotionDaySearch.first(on: day, using: fetcher) {
+                previousEntry(in: $0, before: date, from: day)
             }
-            let html = try await fetcher.fetchHTML(from: url)
-            let entries = try DevotionListParser.parsePage(fromHTML: html).get()
-            if let previous = previousEntry(in: entries, before: date) {
-                return previous
-            }
+            if let previous { return previous }
         }
         return nil
     }
