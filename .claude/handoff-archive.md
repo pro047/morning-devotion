@@ -395,3 +395,68 @@
 
 <!-- 2026-12-11 이동 (/done) -->
 1. **F-11·F-11b 실물 확인** (v0.4.0, 설치 빌드 30cddab — 진성 결과 미보고): ① 비행기 모드로 앱 열기 → 메인 줄 "인터넷 연결을 확인해 주세요" ② 설정 "최근 실패"에 `메인 · 요청 실패 · after=…` 가 남고 앱 완전 종료 뒤에도 남는가 ③ 맥 Console.app subsystem `com.pro047.morningdevotion` 으로 같은 줄이 `<private>` 없이 보이는가 ④ (F-11b D:178) 평소 사용(메인·이동·다시 보기) 뒤 "최근 실패"에 새 기록이 없는가(오탐 없음) ⑤ 긴 문구 "교회 홈페이지가 응답하지 않아요 (HTTP 500)" 잘림(선택). 결과가 오면 `docs/release-notes/v0.4.0.md` 실기기 줄과 GitHub Release 본문을 고친다. 추정 1건 함께: 글 로딩 중 나가면 `URLError.cancelled` 가 "요청 실패"로 기록되는가 (열자마자 뒤로 → 설정 확인). 체크리스트 원문은 sap 보관본(머신 상태 "브랜치" 줄)
+
+<!-- 2026-12-11 이동 (/done) -->
+- 브랜치 `main` = `97e610c` (태그 `v0.4.0`, `release/v0.4.0` 병합 — 그 아래 2b64b49 버전·노트·F-11 PRD D:273 반영, 1123388 `pipeline/f-11b-list-read-failure` 로컬 `--no-ff` 병합(PR 없음, F-11 8c156e8 포함), f2a0139 F-11 PRD) — push 완료, `git status` clean (실측 2026-12-11 16:48 KST). 그 아래 `9ad241b` = `v0.3.3`(띄어 쓴 본문 라벨 수정 159e92a), `7ad0872` = `v0.3.2`. GitHub Release 페이지 v0.3.0~v0.4.0 있음. `git worktree list` 메인 1개, 로컬 `pipeline/*`·`release/*` 0개. sap 보관본: `~/.local/state/sap/archive/morning-devotion-pipeline-f-11-error-trace/f-11-error-trace/clean-20261211T164838`, `…-f-11b-list-read-failure/f-11b-list-read-failure/clean-manual-20261211`(수동 복사 35파일 — 지뢰 "쌓은 worktree 는 sap clean 이 남긴다"). 마지막 검증: `xcodebuild test`(iPhone 17 / iOS 27.2) **601 tests / 32 suites** 통과, rc=0 (`release/v0.4.0` 버전 변경 후, 실측 2026-12-11)
+
+<!-- 2026-12-21 이동 (/done) -->
+## 최신 스트림 — 2026-12-11: 신약 본문 "인터넷 연결" 오류 수정(v0.3.3)과 실패 원인 기록·원인별 문구(F-11·F-11b, v0.4.0) (resolved)
+
+세션 시작 커밋 `225d912` (gitStatus 스냅숏, clean). 이 세션 커밋 11개 — 실측 `git log --since=midnight`
+
+- **요청**: 오늘 오후 신약(요한복음 11:28-44)만 "인터넷 연결을 확인해 주세요" → 원인 찾기·수정·실기기 설치·릴리즈 / 본문·영상·읽음 표시를 어떻게 가져오고 저장하나(설명만) / 이런 일을 추적할 방법 → 실패 기록·원인별 문구를 파이프라인으로 / 목록 페이지 읽기 실패 구분 / 병합·버전·릴리즈·push·worktree 정리
+- **결정**: 확정 결정 표 2026-12-11 행 4개 (v0.3.3 · F-11 · F-11b · v0.4.0)
+- **변경**: 159e92a 본문 라벨 `본\s*문` + fixture `cast-body-11518.html`·회귀 테스트 / 0ff614f·9ad241b v0.3.3 / e53aa71 노트 실기기 확인 반영 / f2a0139 F-11 PRD / 8c156e8 F-11 파이프라인 구현(`FailureTrace.swift` 등 18파일) / ec7379b F-11b PRD / 30cddab F-11b 구현(`DevotionListParser.parsePage` 등 7파일) / 1123388 병합 / 2b64b49·97e610c v0.4.0 (F-11 PRD 에 D:273 줄 추가 포함) / c61a6ff v0.4.0 노트 실기기 줄 "사용자가 실기기에서 확인" + 핸드오프 — push, `gh release edit v0.4.0 --notes-file` 로 GitHub 본문 갱신(받은 본문과 파일 `diff` = 끝 빈 줄 1개 차이뿐, 실측)
+- **지뢰**: 지뢰 절 "교회 묵상 글의 `본문` 라벨 표기가 글마다 다르다"(새) · "다른 pipeline 브랜치 위에 쌓은 worktree…"(새)
+- **실측**: 재현 — 앱 소스를 `swiftc` 로 묶어 no=11518 → `PARSE NIL`, no=11516 → ok. 성경 경로(`BiblePassageLoader`)는 두 글 모두 ok (첫 가설 방향 틀림 — 성경 시트가 아니라 본문 화면이었다). 수정 전 새 테스트 실패(rc=65) → 수정 뒤 530 tests 통과. F-11 주행: 설계 → judge(codex 리밋 → Opus 전환) → [결정] D:273 n → 설계 되감기 1회 → red → green 1회 시도, 기존 테스트 단언 수 5파일 전→후 동일(602·436·72·70·154). F-11b 주행: 되감기 0, 기존 테스트 파일 변경 없음. 런처 대조: 원인 미상은 타입 이름만 기록(`FailureCause.from`), 성경 빈 장 검사는 요청 루프 뒤라 요청 횟수 보존, 목록 표 정규식 — `data-id=`·`-old`·`<style>` 만 있는 경우 실패, 실제 사이트 0건(12/06)·1건(2025/09/11) `success`. v0.4.0 버전 변경 뒤 `xcodebuild test` 601 tests / 32 suites 통과 rc=0. 12-11 09:00 자동 재서명 성공(`resign.log`). 실기기 화면 확인(F-11 문구·최근 실패·Console, F-11b 오탐 없음)은 진성 "실기기 확인했음"(항목별 구분 없음) → 현재 우선순위 0 해소 기록
+
+<!-- 2026-12-21 이동 (/done) -->
+0. (2026-12-11 해소) F-11·F-11b 실기기 확인 — 진성 "실기기 확인했음" (항목별 결과는 구분해 받지 않음). 릴리즈 노트 실기기 줄 반영(미커밋). 남은 추정 1건: 글 로딩 중 나가면 `URLError.cancelled` 가 "요청 실패"로 기록되는가 — 설정 "최근 실패"에 이상한 줄이 보이면 여기부터
+
+<!-- 2026-12-21 이동 (/done) -->
+- sap 엔진: 지금 설치본 **`7fc2c89`** — 실측 `readlink ~/.local/share/sap/current` (2026-12-11). F-11·F-11b 주행·자동 커밋·`sap clean` 이 이 엔진으로 동작 (실측 2026-12-11)
+
+<!-- 2026-12-21 이동 (/done) -->
+- 실기기 iPhone 14 Pro / iOS 27.2 (`00008120-000451DC3A98C01E`, 이름 "iPhone (7)"): **F-11b worktree 빌드 `30cddab`**(앱 코드 = v0.4.0 과 같음, 버전 줄은 0.3.3·빌드 6 으로 보임) 무선 설치 2026-12-11 16:41 KST (`devicectl device install app` `App installed` 실측, 자동 실행은 실패 — 잠금 추정). 서명 만료 **2026-12-18T05:02:33Z (12-18 14:02 KST)** — 마지막 `resign.sh` 14:02 KST `ok`(실측 `resign.log`·`status.json`). worktree 빌드는 `resign.sh` 를 안 거쳐 만료를 안 늘린다. 다시 설치·서명:
+
+<!-- 2026-12-21 이동 (/done) -->
+- 브랜치 `main` = `c61a6ff` (v0.4.0 노트 실기기 확인 반영·핸드오프, push 완료 — 실측 2026-12-11 22:28 KST) 그 아래 `97e610c` (태그 `v0.4.0`, `release/v0.4.0` 병합 — 그 아래 2b64b49 버전·노트·F-11 PRD D:273 반영, 1123388 `pipeline/f-11b-list-read-failure` 로컬 `--no-ff` 병합(PR 없음, F-11 8c156e8 포함), f2a0139 F-11 PRD) — push 완료, `git status` clean (실측 2026-12-11 16:48 KST). 그 아래 `9ad241b` = `v0.3.3`(띄어 쓴 본문 라벨 수정 159e92a), `7ad0872` = `v0.3.2`. GitHub Release 페이지 v0.3.0~v0.4.0 있음. `git worktree list` 메인 1개, 로컬 `pipeline/*`·`release/*` 0개. sap 보관본: `~/.local/state/sap/archive/morning-devotion-pipeline-f-11-error-trace/f-11-error-trace/clean-20261211T164838`, `…-f-11b-list-read-failure/f-11b-list-read-failure/clean-manual-20261211`(수동 복사 35파일 — 지뢰 "쌓은 worktree 는 sap clean 이 남긴다"). 마지막 검증: `xcodebuild test`(iPhone 17 / iOS 27.2) **601 tests / 32 suites** 통과, rc=0 (`release/v0.4.0` 버전 변경 후, 실측 2026-12-11)
+
+<!-- 2026-12-21 이동 (/done) -->
+## 최신 스트림 — 2026-12-21: 오프라인 묵상 캐시(F-12) PRD·파이프라인·실기기 확인·PR #13 병합 (resolved)
+
+- **요청**: Swift 보안 저장소 라이브러리(설명만) / 묵상을 열 때 HTML 을 바로 받아오는 구조인지 / 네트워크 불안정 때도 읽게 미리 캐싱(주 1회·서명 갱신 때 받기 안 비교) → PRD → 파이프라인 → 실기기 확인 → 병합 → [결정] PRD 반영·worktree 정리·핸드오프
+- **결정**: 확정 결정 표 2026-12-21 행 3개 (F-12 범위·[결정] 5개·PR 병합)
+- **변경**: f2be755 F-12 PRD + 00-project 기능 목록 F-12 행 / c2ece55 구현(`OfflineCache.swift`·`OfflinePrefetcher.swift` 신규, 묵상·메인 모델·뷰·ContentView, 테스트 3파일 신규) / 4e6a75a PR #13 병합 / 미커밋: PRD [결정] 반영, 이 핸드오프
+- **지뢰**: 새로 밟은 것 없음. 기존 지뢰 그대로 재현 — 런처 `sap run` [결정] 게이트 exit 4(tty), 메인 미커밋 PRD 는 worktree 로 안 따라감(→ 브랜치에서 PRD 커밋 f2be755), 실기기 `unavailable` → 핫스팟으로 해결
+- **실측**: 조사 — 앱 저장은 `UserDefaults`(진행 위치·실패 기록)뿐, HTML 은 매번 요청(`DevotionScreenModel.swift:63`, `BiblePassageLoader.swift:66`), 글 화면이 영상 검색 뒤에 뜸(`DevotionScreenModel.swift:73-74`, 변경 전). fixture 크기 날짜 검색 약 40KB·글 14~21KB·성경 장 26~31KB. 주행: 설계 → judge 되감기 2회(2회째 고아 파일 차단) → 3회째 차단 0·비차단 반박 1·미확인 8 → [결정] 5개 예 → 기준선·red·green 1회 시도, 기존 테스트 파일 변경 0, judge 는 gpt-6-astra 리밋으로 claude-opus-5-5 대체. 런처 재실행 `xcodebuild test` 640 tests / 35 suites 통과. 실기기: 미리 받기 뒤 글 14·성경 장 7(전도서 3~5·요한복음 14~17)·날짜 검색 16·manifest, 재설치 뒤 동일, 비행기 모드 메인·글 표시, 버벅임 없음
+
+<!-- 2026-12-21 이동 (/done) -->
+- 실기기 iPhone 14 Pro / iOS 27.2 (`00008120-000451DC3A98C01E`, 이름 "iPhone (7)"): **F-12 worktree 빌드 `c2ece55`**(앱 코드 = main 4e6a75a) 핫스팟 무선 설치 2026-12-21 16:29 KST, 16:31 같은 빌드 덮어쓰기 재설치 (`devicectl device install app` exit 0 실측). 앱 데이터에 `Library/Application Support/OfflineDevotions/` 38항목·약 1,034KB (실측). 서명 만료 **2026-12-28T00:33:01Z (12-28 09:33 KST)** — 2026-12-21 09:33 KST `resign.sh` `ok`(실측 `status.json`, 그때는 main c61a6ff 빌드), F-12 빌드도 같은 profile. 다시 설치·서명:
+
+<!-- 2026-12-21 이동 (/done) -->
+- 브랜치 `main` = `4e6a75a` (PR #13 F-12 병합 — c2ece55 구현, f2be755 PRD) push·원격 반영 완료, 로컬 = origin/main (실측 2026-12-21). **미커밋**: `docs/prd/f-12-offline-cache.md`([결정] 5개 반영), `.claude/handoff.md`·`handoff-archive.md`. 그 아래 `c61a6ff` → `97e610c` = 태그 `v0.4.0`. F-12 는 아직 릴리즈(태그) 없음. `git worktree list` 메인 1개, `pipeline/*` 로컬·원격 0개. sap 보관본: `~/.local/state/sap/archive/morning-devotion-pipeline-f-12-offline-cache/f-12-offline-cache/clean-20261221T163646`. 마지막 검증: `xcodebuild test`(iPhone 17 / iOS 27.2) **640 tests / 35 suites** 통과 (F-12 worktree c2ece55, 실측 2026-12-21)
+
+<!-- 2026-12-26 이동 (/done) -->
+## 최신 스트림 — 2026-12-21: v0.5.0 릴리즈(F-12)·실기기 재설치 (resolved)
+
+- **요청**: 오늘 깐 앱이 버전업된 것인지 확인 → 캐싱만 추가했는데 Y 를 올리는 게 맞나 → 올려서 push·앱 재설치 → 핸드오프
+- **결정**: 확정 결정 표 2026-12-21 "v0.5.0" 행 (버전 자리 기준 포함)
+- **변경**: e4f5618 `MARKETING_VERSION` 0.4.0→0.5.0·`CURRENT_PROJECT_VERSION` 7→8(앱·테스트 타깃), `docs/release-notes/v0.5.0.md` 신규, F-12 PRD [결정] 5개 반영(지난 스트림의 미커밋분) / dd070ee `release/v0.5.0` → main `--no-ff` 병합 / 태그 v0.5.0 / GitHub Release https://github.com/pro047/morning-devotion/releases/tag/v0.5.0 / 미커밋: 이 핸드오프
+- **지뢰**: 새로 밟은 것 없음. 세션 시작 때 `devicectl` 에 iPhone (7) `unavailable` 이었다가 약 3분 뒤 `available (paired)` (실측, 원인 미확인 — 기존 Wi-Fi 지뢰 해당 여부 모름)
+- **실측**: 확인 시점 설치본은 `0.4.0 / 7`(`project.xcproj` 값, `git log v0.4.0..HEAD -- MorningDevotion.xcodeproj App.xcconfig MorningDevotion-Info.plist` 빈 결과) — 같은 `0.4.0 (7)` 안에 F-12 없는 빌드(c61a6ff)와 있는 빌드(c2ece55)가 섞였었다. 버전 변경 뒤 `xcodebuild test` 640 tests / 35 suites 통과 exit 0. push `4e6a75a..dd070ee` + 새 태그. 재설치 뒤 `devicectl device info apps` = `0.5.0 / 8`
+
+<!-- 2026-12-26 이동 (/done) 현재 우선순위 9 — 2026-12-26 전수 점검으로 해소 -->
+9. 책 이름 표기 전수 조사 — 실측 줄임 사례 `2021/01/08(금) “고린도전 6:12-20”` 1건뿐, 나머지 표기 미측정 (대체 영상 검색이 줄임 표기에 걸리면 그때) · F-9 도 줄임 표기 묵상에선 성경 버튼이 숨는다 (FR-7, 코드 확인 `BibleBookCode.code(for:)` 정확 일치)
+
+<!-- 2026-12-26 이동 (/done) 머신 상태 sap 엔진 줄 — 설치본 바뀜 -->
+- sap 엔진: 지금 설치본 **`1fe72fd`** — 실측 `readlink ~/.local/share/sap/current` (2026-12-21 16:37). F-12 첫 `sap run` 의 게이트 오류 줄은 `~/.local/share/sap/6b9f3d0/orchestrate.sh` 경로 (실측 로그) — 주행 중 설치본이 바뀌었는지는 미확인
+
+<!-- 2026-12-26 이동 (/done) 머신 상태 실기기 줄 — v0.6.0 재설치 -->
+- 실기기 iPhone 14 Pro / iOS 27.2 (`00008120-000451DC3A98C01E`, 이름 "iPhone (7)"): **v0.5.0 (빌드 8, main `dd070ee`)** — 2026-12-21 17:19 KST `resign.sh` 무선 설치 exit 0, `devicectl device info apps` 가 `0.5.0 / 8` (실측). 서명 만료 **2026-12-28T08:19:09Z (12-28 17:19 KST)** (실측 `status.json` `"갱신 완료"`). 이번엔 핫스팟 없이 `available (paired)` 였다(실측, 연결 망은 미확인). 앱 데이터 `OfflineDevotions/` 는 덮어쓰기 설치라 유지됐을 것(추정, 이번엔 미측정). 다시 설치·서명:
+
+<!-- 2026-12-26 이동 (/done) 머신 상태 브랜치 줄 — v0.6.0 릴리즈 -->
+- 브랜치 `main` = `dd070ee` (v0.5.0 릴리즈 병합 — e4f5618 버전 올림·릴리즈 노트) push·원격 반영 완료, 로컬 = origin/main, 태그 `v0.5.0` = dd070ee push 완료 (실측 2026-12-21 17:19). **미커밋**: `.claude/handoff.md`·`handoff-archive.md`만. 로컬 `release/v0.5.0` 삭제함. `git worktree list` 메인 1개(직전 확인 2026-12-21 16:37, 이후 worktree 만든 것 없음). 마지막 검증: `xcodebuild test`(iPhone 17 / iOS 27.2) **640 tests / 35 suites** 통과, exit 0 (`release/v0.5.0` 버전 변경 후, 실측 2026-12-21 17:18)
+
+<!-- 2026-12-26 이동 (/done) 머신 상태 기준 시각 -->
+기준: 2026-12-21 17:19 KST (브랜치·실기기 줄), 2026-12-21 16:37 KST (sap 엔진 줄), 2026-12-06 14:17 KST (맥 재서명 장치 줄). 맥 메모리·documents-86 줄은 2026-11-22 17:08 기준
