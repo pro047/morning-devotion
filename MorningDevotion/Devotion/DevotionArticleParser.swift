@@ -12,10 +12,12 @@ nonisolated enum DevotionArticleParser {
         pattern: #"<div\b[^>]*margin:\s*60px[^>]*>"#, options: [.caseInsensitive])
     private static let divTagPattern = try! NSRegularExpression(
         pattern: #"<div[\s>]|</div\s*>"#, options: [.caseInsensitive])
+    // Some posts have plain-text labels. Those count only at the very top (\A = start of the searched range)
+    // and with a chapter / number after them, so the same words inside a sermon never match.
     private static let passageLabel = try! NSRegularExpression(
-        pattern: #"<span[^>]*>\s*본\s*문\s*</span>"#)
+        pattern: #"<span[^>]*>\s*본\s*문\s*</span>|\A(?:\s|<br\s*/?>)*본\s*문(?=[\s:][^<]*?\d+\s*[:장])"#)
     private static let hymnLabel = try! NSRegularExpression(
-        pattern: #"<span[^>]*>\s*찬송가\s*</span>"#)
+        pattern: #"<span[^>]*>\s*찬송가\s*</span>|\A(?:\s|<br\s*/?>)*찬송가(?=[\s:]*\d)"#)
     private static let brPattern = try! NSRegularExpression(
         pattern: #"<br\s*/?>"#, options: [.caseInsensitive])
     private static let tagPattern = try! NSRegularExpression(pattern: #"<[^>]*>"#)
